@@ -214,18 +214,39 @@ viewSubtitle theme model =
     let
         today =
             Calendar.today model.now
+
+        -- On phones the link needs the space of the number
+        isTight =
+            model.mode /= Daily today && model.width < 460
     in
     row
         [ width fill
         , height (px subtitleHeight)
         , paddingXY 16 0
-        , Font.size 16
+        , Font.size
+            (if isTight then
+                14
+
+             else
+                16
+            )
         , Font.color theme.muted
+
+        -- The date and the link do not fit next to each other in a wide font
+        , if theme.look.isWide then
+            Font.family [ Font.typeface "Jost", Font.sansSerif ]
+
+          else
+            Font.regular
         ]
         [ text
             (case model.mode of
                 Daily day ->
-                    Calendar.dayLabel day ++ ", n. " ++ String.fromInt day
+                    if isTight then
+                        Calendar.dayLabel day
+
+                    else
+                        Calendar.dayLabel day ++ ", n. " ++ String.fromInt day
 
                 Custom _ ->
                     "La sfida di un amico"

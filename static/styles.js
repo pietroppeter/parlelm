@@ -66,7 +66,27 @@ const STYLES = [
   { id: "iwasaki", name: "Acquerello", who: "Chihiro Iwasaki, illustratrice", story: "Petali di ciliegio e macchie d’acqua: i contorni li mette chi guarda.",
     light: pal("fdf8f5 ffffff 3f3a4a 736b7c ecdde2 a34a6c ffffff fde8ec e7a3b6 a9506f ffffff f4d58d 3f3a4a 656d80 ffffff e1e5f5 3f3a4a f2b6c6"),
     dark: pal("272536 343147 fbf1f3 bdb5c9 50496a f5b5c8 272536 4a3a55 e7a3b6 c2688a 1c1420 f4d58d 3f3a4a 4a4f63 e4e4ee 4d5480 fbf1f3 8f7fc0"),
-    look: look("ciliegio goccia sasso sasso morbido", "Kiwi Maru", 500, { emoji: "🌸💧⚫", reveal: "sfuma", typing: "sfuma", refuse: "inclina", win: "onda", speed: 65, gap: 7, round: 24, bgTex: "macchie", bgAlpha: 32, bgSize: 170, tileTex: "velatura", tileAlpha: 16, tileSize: 60 }) }
+    look: look("ciliegio goccia sasso sasso morbido", "Kiwi Maru", 500, { emoji: "🌸💧⚫", reveal: "sfuma", typing: "sfuma", refuse: "inclina", win: "onda", speed: 65, gap: 7, round: 24, bgTex: "macchie", bgAlpha: 32, bgSize: 170, tileTex: "velatura", tileAlpha: 16, tileSize: 60 }) },
+  { id: "natale", name: "Notte di Natale", who: "Le feste, con la neve", story: "Un abete per la lettera giusta, una stella per quella fuori posto e carbone per chi ha sbagliato.",
+    light: pal("fdfaf3 ffffff 1f2a24 5d6a62 dccfbd b0152b ffffff fde6e3 d9485a 1a7040 ffffff f6c033 1f2a24 3d3735 ffffff f8d5d1 1f2a24 9cc6d6"),
+    dark: pal("10231d 1b332b fdf8ec b3c7bc 3d5c50 f6c945 1f2a24 2b4a3e f6c945 1f8148 ffffff f6c033 1f2a24 4b4441 ffffff 8f1f30 fdf8ec 7fb0a6"),
+    look: look("abete stella sasso morbido morbido", "Baloo 2", 800, { emoji: "🎄⭐⚫", reveal: "volta", typing: "cade", refuse: "gelatina", win: "campana", speed: 90, letter: 58, round: 24, bgTex: "neve", bgAlpha: 45, bgSize: 110 }) },
+  { id: "capodanno", name: "Fuochi di mezzanotte", who: "Capodanno, con i coriandoli", story: "La lettera giusta scoppia come un fuoco d’artificio, quella fuori posto è una bollicina.",
+    light: pal("fffaf0 ffffff 1d2140 5f6180 e3d8c2 b81460 ffffff fff0c4 e0a91b c2185f ffffff f5c542 1d2140 2b3060 ffffff dfe1f5 1d2140 e0a91b"),
+    dark: pal("0f1230 1b1f45 fff8e6 b9bbdc 3f457d f5c542 1d2140 343a70 f5c542 cf1f69 ffffff f5c542 1d2140 4a4f78 ffffff 3a4391 fff8e6 f5c542"),
+    look: look("scintilla disco quadrato morbido morbido", "Unbounded", 700, { emoji: "🎆🥂⚫", reveal: "timbro", typing: "pop", refuse: "scuoti", win: "giravolta", speed: 120, letter: 46, round: 24, bgTex: "coriandoli", bgAlpha: 35, bgSize: 110 }) },
+  { id: "pasqua", name: "Caccia alle uova", who: "Pasqua, nel prato", story: "Uova dipinte tra i fiori: se la lettera non c’è, hai trovato solo un sasso.",
+    light: pal("fbfaea ffffff 33402c 63705a d6dfc0 2c7a4b ffffff fdeaf2 e8a0c0 8a4bab ffffff ffd84d 33402c 6d6558 ffffff d7ecc8 33402c 9fd08a"),
+    dark: pal("1c2a1e 28392a fbfaea b9c9b0 48604a ffd84d 33402c 4a3a50 e8a0c0 9a5abc ffffff ffd84d 33402c 5a564c ffffff 3c6b48 fbfaea 5f8f5c"),
+    look: look("uovo fiore sasso uovo morbido", "Grandstander", 700, { emoji: "🐣🌼🟤", reveal: "salto", typing: "molla", refuse: "inclina", win: "salto", speed: 100, letter: 52, round: 24, bgTex: "prato", bgAlpha: 45, bgSize: 90, tileTex: "righe", tileAlpha: 9, tileSize: 18 }) },
+  { id: "ferragosto", name: "Sotto l’ombrellone", who: "Ferragosto, in spiaggia", story: "Ombrellone per la lettera giusta, sole per quella fuori posto e un buco nell’acqua per quella che non c’è.",
+    light: pal("fff4dc fffdf6 173a4a 5a6a6c e8d5ac c42a20 ffffff ffe7b0 f0a21a cf2f25 ffffff ffc22e 173a4a 2a6480 ffffff c9e8ee 173a4a f0a21a"),
+    dark: pal("0d2a38 173c4e fff4dc b3cad0 35606f ffc22e 173a4a 2a4f5c ffc22e d4352a ffffff ffc22e 173a4a 3a5f72 ffffff 1f6f84 fff4dc 2f7f94"),
+    look: look("ombrellone sole onda morbido morbido", "Fredoka", 600, { emoji: "⛱️☀️🌊", reveal: "marea", typing: "molla", refuse: "inclina", win: "onda", speed: 90, letter: 52, round: 24, bgTex: "righe", bgAlpha: 14, bgSize: 72 }) },
+  { id: "halloween", name: "Dolcetto o scherzetto", who: "Halloween, tra le ragnatele", story: "Una zucca per la lettera giusta, un fantasma per quella che si nasconde altrove e una lapide per le altre.",
+    light: pal("fbf0e2 fffaf3 2a1f33 6c5c74 e2cfc0 6b2fa0 ffffff ffe0bd ec7a1c ec7a1c 1d1424 cdb6f2 2a1f33 453b4d ffffff e6d9f2 2a1f33 8a6fa3"),
+    dark: pal("17111f 251c31 fbf0e2 b9a9c6 4a3b5a ff9a3c 1d1424 4a3020 ff9a3c f08327 1d1424 cdb6f2 2a1f33 4d4457 ffffff 54307a fbf0e2 6d5487"),
+    look: look("zucca fantasma arco arco morbido", "Caveat Brush", 400, { emoji: "🎃👻⚫", reveal: "sfuma", typing: "sfuma", refuse: "gelatina", win: "battito", speed: 85, letter: 62, round: 24, bgTex: "ragnatele", bgAlpha: 30, bgSize: 130 }) }
 ];
 
 // FORME: angoli arrotondati (r) oppure un contorno di punti (p), sempre in un quadrato di lato 1
@@ -85,6 +105,14 @@ const SHAPES = {
   morbido: { l: "Morbido", r: [.2,.2,.2,.2] }, arco: { l: "Arco", r: [.5,.5,.04,.04] }, goccia: { l: "Goccia", r: [.5,.06,.5,.5] },
   quarto: { l: "Quarto", r: [.95,.02,.02,.02], dx: .06, dy: .05, s: .92 }, triangolo: { l: "Triangolo", p: [[.5,0],[1,1],[0,1]], dy: .17, s: .74 },
   scalini: { l: "Scalini", p: [[.18,0],[.82,0],[.82,.18],[1,.18],[1,.82],[.82,.82],[.82,1],[.18,1],[.18,.82],[0,.82],[0,.18],[.18,.18]] },
+  abete: { l: "Abete", p: [[.5,0],[.8,.3],[.7,.3],[.92,.6],[.8,.6],[1,.9],[.6,.9],[.6,1],[.4,1],[.4,.9],[0,.9],[.2,.6],[.08,.6],[.3,.3],[.2,.3]], dy: .1, s: .72 },
+  stella: { l: "Stella", p: polar(a => .41 + .1 * Math.cos(5 * a) + .02 * Math.cos(10 * a)), dy: .02, s: .8 },
+  pallina: { l: "Pallina", p: [[.41,0],[.59,0],[.59,.1],...polar(a => .45).slice(6, 67).map(([x, y]) => [x, y + .05]),[.41,.1]], dy: .05, s: .92 },
+  uovo: { l: "Uovo", p: Array.from({ length: 60 }, (_, i) => { const a = i / 60 * 2 * Math.PI; return [.5 + .43 * Math.sin(a) * (1 - .16 * Math.cos(a)), .5 - .5 * Math.cos(a)]; }), dy: .03 },
+  scintilla: { l: "Scintilla", p: Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 2 * Math.PI, r = i % 2 ? .4 : .5; return [.5 + r * Math.sin(a), .5 - r * Math.cos(a)]; }), s: .92 },
+  ombrellone: { l: "Ombrellone", p: [...Array.from({ length: 25 }, (_, i) => { const a = Math.PI * (1 - i / 24); return [.5 + .5 * Math.cos(a), .76 - .74 * Math.sin(a)]; }),
+    ...Array.from({ length: 41 }, (_, i) => i === 20 ? [[.55,.76],[.55,1],[.45,1],[.45,.76]] : [[1 - i / 40, .76 - .1 * Math.abs(Math.sin(i / 40 * 4 * Math.PI))]]).flat()], dy: -.04, s: .84 },
+  fantasma: { l: "Fantasma", p: [...Array.from({ length: 25 }, (_, i) => { const a = Math.PI * (1 - i / 24); return [.5 + .45 * Math.cos(a), .46 - .45 * Math.sin(a)]; }), ...Array.from({ length: 31 }, (_, i) => [.95 - .9 * i / 30, .99 - .13 * Math.abs(Math.sin(i / 30 * 3 * Math.PI))])] },
   esagono: { l: "Esagono", p: [[.25,.02],[.75,.02],[1,.5],[.75,.98],[.25,.98],[0,.5]] },
   fiore: { l: "Fiore", p: polar(a => .44 + .06 * Math.cos(8 * a)) }, ciliegio: { l: "Ciliegio", p: polar(a => .36 + .15 * Math.sqrt(Math.abs(Math.cos(2.5 * a))) - .05 * Math.pow(Math.abs(Math.cos(2.5 * a)), 40)), s: .88 },
   alga: { l: "Alga", p: polar(a => .425 + .075 * Math.cos(6 * a + .5) + .02 * Math.sin(3 * a)), s: .92 },
@@ -107,6 +135,10 @@ const TEX = {
   ritagli: ["Ritagli", c => uri(90, 90, `<g fill="${c}"><path d="M14 8c9-2 8 6 14 6s3 8-2 9 1 9-7 8-3-8-9-8-5-13 4-15z"/><path d="M62 48c4-10 14-6 11 1s9 4 7 11-11 1-12 8-12 4-9-4-1-8 3-16z"/><circle cx="24" cy="66" r="5"/><path d="M62 10l12 5-7 9z"/></g>`)],
   carta: ["Carta", c => uri(60, 60, `<g stroke="${c}" stroke-width="1" stroke-linecap="round"><path d="M5 9l5 2M31 5l-3 4M52 14l4-2M16 29l2 5M41 33l6 1M8 49l4-3M29 52l2 4M53 50l-4-2M23 16l3-1"/></g>`)],
   macchie: ["Macchie", c => `radial-gradient(circle at 22% 24%,${c},transparent 34%),radial-gradient(circle at 78% 66%,${c},transparent 28%)`],
+  neve: ["Neve", c => uri(100, 100, `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round">${[[24,26,13],[74,70,9]].map(([x, y, r]) => [0, 60, 120].map(a => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0-${r}V${r}M-${r * .3}-${r * .85}L0-${r * .55}L${r * .3}-${r * .85}M-${r * .3} ${r * .85}L0 ${r * .55}L${r * .3} ${r * .85}"/>`).join("")).join("")}</g><g fill="${c}"><circle cx="66" cy="18" r="3"/><circle cx="90" cy="36" r="2"/><circle cx="46" cy="52" r="2.4"/><circle cx="14" cy="66" r="3.2"/><circle cx="38" cy="86" r="2.6"/><circle cx="92" cy="94" r="2"/></g>`)],
+  coriandoli: ["Coriandoli", c => uri(100, 100, `<g fill="${c}"><path d="M12 14l9 4-2 5-9-4zM58 8l5 8-4 3-5-8zM86 34l9-3 2 5-9 3zM34 44l8 6-3 4-8-6zM70 62l3 9-5 2-3-9zM14 78l9-3 2 5-9 3zM48 88l8 4-2 5-8-4z"/><circle cx="36" cy="22" r="3"/><circle cx="66" cy="38" r="2.6"/><circle cx="12" cy="52" r="3"/><circle cx="90" cy="80" r="3.2"/><circle cx="42" cy="70" r="2.4"/></g>`)],
+  prato: ["Prato", c => uri(100, 100, `<g fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"><path d="M20 30q-1-9-6-12M20 30q0-9 1-14M20 30q2-8 7-10M72 84q-1-9-6-12M72 84q0-9 1-14M72 84q2-8 7-10"/></g><g fill="${c}">${[[70,28],[22,76]].map(([x, y]) => [0,72,144,216,288].map(a => `<circle cx="${(x + 5.4 * Math.sin(a / 57.3)).toFixed(1)}" cy="${(y - 5.4 * Math.cos(a / 57.3)).toFixed(1)}" r="3.4"/>`).join("")).join("")}</g>`)],
+  ragnatele: ["Ragnatele", c => uri(120, 120, `<g fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"><path d="M0 0L62 6M0 0L52 30M0 0L30 52M0 0L6 62M20 2Q17 9 17 10Q10 17 2 20M38 4Q31 14 32 18Q20 20 18 32Q14 31 4 38M54 5Q44 20 45 26Q30 29 26 45Q20 44 5 54M90 60v22"/></g><g fill="${c}"><circle cx="90" cy="87" r="5"/><circle cx="90" cy="80" r="3"/></g><path fill="none" stroke="${c}" stroke-width="1.4" d="M86 85l-7-4M86 88l-8 1M87 90l-6 5M94 85l7-4M94 88l8 1M93 90l6 5"/>`)],
   velatura: ["Velatura", c => `radial-gradient(circle at 35% 25%,${c},transparent 70%)`]
 };
 
@@ -114,7 +146,7 @@ const TEX = {
 const REVEAL = { gira: "Gira", volta: "Volta pagina", salto: "Salto", timbro: "Timbro", sfuma: "Sfuma", sipario: "Sipario", marea: "Marea", taglio: "Taglio", morso: "Morso", nessuna: "Nessuna" };
 const TYPING = { pop: "Pop", molla: "Molla", cade: "Cade", sfuma: "Sfuma", nessuna: "Nessuna" };
 const REFUSE = { scuoti: "Scuote", gelatina: "Gelatina", inclina: "Dondola", nessuna: "Nessuna" };
-const WIN = { onda: "Onda", salto: "Salto", giravolta: "Giravolta", battito: "Battito", nessuna: "Nessuna" };
+const WIN = { onda: "Onda", salto: "Salto", giravolta: "Giravolta", battito: "Battito", campana: "Campana", nessuna: "Nessuna" };
 
 // ---- INDIRIZZO: ogni valore ha il suo parametro, i colori "chiaro.<nome>" e "scuro.<nome>"
 const PARTS = { // cosa si può prendere da uno stile e cosa da un altro
