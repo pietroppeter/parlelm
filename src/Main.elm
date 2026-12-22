@@ -1,108 +1,372 @@
 module Main exposing (main)
 
-import Array exposing (Array)
 import Browser
+import Browser.Dom
 import Browser.Events
-import Element exposing (..)
-import Element.Background as Background
-import Element.Border as Border
-import Element.Events as Ev
-import Element.Font as Font
-import Html exposing (Html)
-import Html.Events
+import Calendar
+import Challenge
+import Game exposing (Mode(..), Outcome(..))
+import History
 import Json.Decode as Decode
-import Parole
+import Ports
+import Process
 import Task
-import Time exposing (Month(..))
-import Validate exposing (daysSinceStart, getSecretWord, isParola)
-import Word exposing (..)
+import Time
+import Types exposing (Dialog(..), Model, Msg(..))
+import Validate exposing (isParola)
+import View
 
 
+main : Program Flags Model Msg
 main =
     Browser.element
         { init = init
         , update = update
-        , view = view
+        , view = View.view
         , subscriptions = subscriptions
         }
 
 
-type alias Model =
-    { guesses : List (List MatchedChar)
-    , current : List Char
-    , solution : List Char
-    , timestamp : Time.Posix
+type alias Flags =
+    { now : Int
+    , width : Int
+    , height : Int
+    , baseUrl : String
+    , hash : String
+    , isDark : Bool
+    , history : Decode.Value
     }
 
 
-init : () -> ( Model, Cmd Msg )
-init _ =
-    ( { guesses = []
-      , current = []
-      , solution = [ 'A', 'M', 'I', 'C', 'Y' ]
-      , timestamp = Time.millisToPosix 0
-      }
-    , Task.perform QueryTime Time.now
-    )
+init : Flags -> ( Model, Cmd Msg )
+init flags =
+    let
+        now =
+            Time.millisToPosix flags.now
+
+        history =
+            Decode.decodeValue History.decoder flags.history
+                |> Result.withDefault History.empty
+
+        model =
+            { now = now
+            , width = flags.width
+            , height = flags.height
+            , baseUrl = flags.baseUrl
+            , isDark = flags.isDark
+            , history = history
+            , mode = Daily (Calendar.today now)
+            , current = ""
+            , revealing = False
+            , dialog = Nothing
+            , toast = Nothing
+            , toastId = 0
+            }
+
+        ( routed, routeCmd ) =
+            followHash flags.hash model
+    in
+    if history.helpSeen then
+        ( routed, routeCmd )
+
+    else
+        let
+            ( withHelp, helpCmd ) =
+                openDialog Help routed
+        in
+        ( withHelp, Cmd.batch [ routeCmd, helpCmd ] )
 
 
-type Msg
-    = KeyPressed Char
-    | Backspace
-    | Confirm
-    | QueryTime Time.Posix
+
+--- UPDATE
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
-    let
-        currentGuess =
-            String.fromList model.current
-
-        currentGuessLen =
-            List.length model.current
-    in
-    ( case msg of
+    case msg of
         KeyPressed c ->
-            -- Add to the current solution as long as it's shorter than 5,
-            -- then just ignore letters
-            if currentGuessLen < 5 then
-                Debug.log "Pressed" { model | current = model.current ++ [ Char.toUpper c ] }
+            if isPlaying model && String.length model.current < Game.wordLength then
+                ( { model | current = model.current ++ String.fromChar (Char.toUpper c) }
+                , Cmd.none
+                )
 
             else
-                model
+                ( model, Cmd.none )
+
+        Backspace ->
+            ( { model | current = String.dropRight 1 model.current }, Cmd.none )
 
         Confirm ->
-            -- Confirmation can happen only if guess has length 5
-            if currentGuessLen < 5 then
-                model
+            if not (isPlaying model) || model.revealing then
+                ( model, Cmd.none )
 
-            else if not (isParola currentGuess) then
-                model
+            else if String.length model.current < Game.wordLength then
+                refuse "Servono cinque lettere" model
+
+            else if not (isParola model.current) then
+                refuse (model.current ++ " non è nel dizionario") model
 
             else
                 confirmGuess model
 
-        Backspace ->
-            -- Remove last character from current, as long as it's not empty
-            Debug.log "Chomped" { model | current = List.take (currentGuessLen - 1) model.current }
+        RevealDone ->
+            ( { model | revealing = False }, Cmd.none )
 
-        QueryTime t ->
-            { model
-                | timestamp = t
-                , solution = String.toList (getSecretWord t)
-            }
-    , Cmd.none
+        Tick now ->
+            ( tick now model, Cmd.none )
+
+        Resized width height ->
+            ( { model | width = width, height = height }, Cmd.none )
+
+        WakeUp ->
+            ( model, Task.perform Tick Time.now )
+
+        HashChanged hash ->
+            followHash hash { model | dialog = Nothing }
+
+        HistoryChanged value ->
+            case Decode.decodeValue History.decoder value of
+                Ok history ->
+                    ( { model | history = history }, Cmd.none )
+
+                Err _ ->
+                    ( model, Cmd.none )
+
+        Play mode ->
+            ( play mode model, Ports.setHash (hashOf model mode) )
+
+        Open dialog ->
+            openDialog dialog model
+
+        CloseDialog ->
+            closeDialog model
+
+        ToggleTheme ->
+            ( { model | isDark = not model.isDark }
+            , Ports.saveTheme
+                (if model.isDark then
+                    "light"
+
+                 else
+                    "dark"
+                )
+            )
+
+        ChallengeTyped text ->
+            ( { model
+                | dialog =
+                    String.toUpper text
+                        |> String.filter Char.isUpper
+                        |> String.left Game.wordLength
+                        |> NewChallenge
+                        |> Just
+              }
+            , Cmd.none
+            )
+
+        ShareChallenge word ->
+            ( model
+            , if isParola word then
+                Ports.share
+                    ("Ti sfido a Parlelm! Indovina la mia parola:\n"
+                        ++ Challenge.url model.baseUrl word
+                    )
+
+              else
+                Cmd.none
+            )
+
+        ShareResult ->
+            ( model
+            , Ports.share
+                (Game.shareText
+                    { baseUrl = model.baseUrl, today = Calendar.today model.now }
+                    model.mode
+                    (History.guesses model.mode model.history)
+                )
+            )
+
+        Shared "copied" ->
+            showToast "Copiato, ora puoi incollarlo" model
+
+        Shared "failed" ->
+            showToast "Non riesco a copiare" model
+
+        Shared _ ->
+            ( model, Cmd.none )
+
+        ToastExpired id ->
+            if id == model.toastId then
+                ( { model | toast = Nothing }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
+
+        NoOp ->
+            ( model, Cmd.none )
+
+
+isPlaying : Model -> Bool
+isPlaying model =
+    Game.outcome (Game.solution model.mode) (History.guesses model.mode model.history)
+        == Playing
+
+
+confirmGuess : Model -> ( Model, Cmd Msg )
+confirmGuess model =
+    let
+        history =
+            History.addGuess { today = Calendar.today model.now }
+                model.mode
+                model.current
+                model.history
+    in
+    ( { model | history = history, current = "", revealing = True, toast = Nothing }
+    , Cmd.batch
+        [ Ports.saveHistory (History.encode history)
+        , Process.sleep View.revealDuration
+            |> Task.perform (\_ -> RevealDone)
+        ]
     )
 
 
-confirmGuess : Model -> Model
-confirmGuess model =
+
+-- When a new day comes, move on to the new word, unless there is a game going on.
+
+
+tick : Time.Posix -> Model -> Model
+tick now model =
     let
-        matched =
-            rematch model.current model.solution
+        oldToday =
+            Calendar.today model.now
+
+        newToday =
+            Calendar.today now
+
+        isUnderway =
+            isPlaying model
+                && (model.current /= "" || History.guesses model.mode model.history /= [])
     in
-    { model | current = [], guesses = model.guesses ++ [ matched ] }
+    if newToday /= oldToday && model.mode == Daily oldToday && not isUnderway then
+        play (Daily newToday) { model | now = now }
+
+    else
+        { model | now = now }
+
+
+play : Mode -> Model -> Model
+play mode model =
+    { model | mode = mode, current = "", revealing = False, dialog = Nothing }
+
+
+showToast : String -> Model -> ( Model, Cmd Msg )
+showToast text model =
+    toastWith { text = text, isRefusal = False } model
+
+
+refuse : String -> Model -> ( Model, Cmd Msg )
+refuse text model =
+    toastWith { text = text, isRefusal = True } model
+
+
+toastWith : Types.Toast -> Model -> ( Model, Cmd Msg )
+toastWith toast model =
+    let
+        id =
+            model.toastId + 1
+    in
+    ( { model | toast = Just toast, toastId = id }
+    , Process.sleep 2200 |> Task.perform (\_ -> ToastExpired id)
+    )
+
+
+openDialog : Dialog -> Model -> ( Model, Cmd Msg )
+openDialog dialog model =
+    ( { model | dialog = Just dialog }
+    , Browser.Dom.focus
+        (case dialog of
+            NewChallenge _ ->
+                View.challengeInputId
+
+            _ ->
+                View.closeButtonId
+        )
+        |> Task.attempt (\_ -> NoOp)
+    )
+
+
+closeDialog : Model -> ( Model, Cmd Msg )
+closeDialog model =
+    let
+        history =
+            model.history
+
+        seen =
+            { history | helpSeen = True }
+    in
+    ( { model | dialog = Nothing, history = seen }
+    , if history.helpSeen then
+        Cmd.none
+
+      else
+        Ports.saveHistory (History.encode seen)
+    )
+
+
+
+-- LINKS: #giorno=123 is a past day, #sfida=abcde is a custom game
+
+
+followHash : String -> Model -> ( Model, Cmd Msg )
+followHash hash model =
+    let
+        today =
+            Calendar.today model.now
+
+        wrongLink =
+            showToast "Questo link non è valido" (play (Daily today) model)
+    in
+    case String.split "=" hash of
+        [ "#giorno", number ] ->
+            case String.toInt number of
+                Just day ->
+                    if day >= 0 && day <= today then
+                        ( play (Daily day) model, Cmd.none )
+
+                    else
+                        wrongLink
+
+                Nothing ->
+                    wrongLink
+
+        [ "#sfida", code ] ->
+            case Challenge.decode code of
+                Just word ->
+                    if isParola word then
+                        ( play (Custom word) model, Cmd.none )
+
+                    else
+                        wrongLink
+
+                Nothing ->
+                    wrongLink
+
+        _ ->
+            ( play (Daily today) model, Cmd.none )
+
+
+hashOf : Model -> Mode -> String
+hashOf model mode =
+    case mode of
+        Daily day ->
+            if day == Calendar.today model.now then
+                ""
+
+            else
+                "#giorno=" ++ String.fromInt day
+
+        Custom word ->
+            "#sfida=" ++ Challenge.encode word
 
 
 
@@ -110,31 +374,73 @@ confirmGuess model =
 
 
 subscriptions : Model -> Sub Msg
-subscriptions m =
-    -- Let's decode the `key` field as a string, then try to decode
-    -- the string and see if it is a valid character: if the character is invalid,
-    -- the decoding should fail and no message shall be send: only Enter,
-    -- Backspace and letters are valid.
-    Browser.Events.onKeyDown
-        (Decode.andThen decodeKey (Decode.field "key" Decode.string))
+subscriptions model =
+    Sub.batch
+        [ Browser.Events.onKeyDown
+            (if model.dialog == Nothing then
+                keyDecoder
+
+             else
+                escapeDecoder
+            )
+        , Browser.Events.onResize Resized
+        , Browser.Events.onVisibilityChange (\_ -> WakeUp)
+        , Time.every 1000 Tick
+        , Ports.hashChanged HashChanged
+        , Ports.historyChanged HistoryChanged
+        , Ports.shared Shared
+        ]
+
+
+escapeDecoder : Decode.Decoder Msg
+escapeDecoder =
+    Decode.field "key" Decode.string
+        |> Decode.andThen
+            (\key ->
+                if key == "Escape" then
+                    Decode.succeed CloseDialog
+
+                else
+                    Decode.fail "Not for us"
+            )
 
 
 
--- Take a string and returns a decoder: it will succeed for Enter, Backpace and
--- ASCII alphas, but fail for anything else
+-- Only Enter, Backspace and plain letters are valid. Shortcuts such as Ctrl+C are
+-- left to the browser, and so is Enter when it is pressing a focused button.
 
 
-decodeKey : String -> Decode.Decoder Msg
-decodeKey str =
-    case str of
-        "Enter" ->
+keyDecoder : Decode.Decoder Msg
+keyDecoder =
+    Decode.map3 (\key isShortcut role -> ( key, isShortcut, role ))
+        (Decode.field "key" Decode.string)
+        (Decode.map3 (\ctrl alt meta -> ctrl || alt || meta)
+            (Decode.field "ctrlKey" Decode.bool)
+            (Decode.field "altKey" Decode.bool)
+            (Decode.field "metaKey" Decode.bool)
+        )
+        (Decode.maybe (Decode.at [ "target", "attributes", "role", "value" ] Decode.string))
+        |> Decode.andThen
+            (\( key, isShortcut, role ) ->
+                if isShortcut then
+                    Decode.fail "A shortcut"
+
+                else
+                    decodeKey key (role == Just "button")
+            )
+
+
+decodeKey : String -> Bool -> Decode.Decoder Msg
+decodeKey key onButton =
+    case ( key, onButton ) of
+        ( "Enter", False ) ->
             Decode.succeed Confirm
 
-        "Backspace" ->
+        ( "Backspace", _ ) ->
             Decode.succeed Backspace
 
         _ ->
-            case String.uncons str of
+            case String.uncons key of
                 Just ( ch, "" ) ->
                     if Char.isAlpha ch then
                         Decode.succeed (KeyPressed ch)
@@ -144,592 +450,3 @@ decodeKey str =
 
                 _ ->
                     Decode.fail "Another control"
-
-
-
---- VIEW
-
-
-isGameEnded model =
-    -- All guesses or a guess is all green
-    isGameWon model || (List.length model.guesses == 6)
-
-
-isGuessCorrect : List MatchedChar -> Bool
-isGuessCorrect guess =
-    let
-        isMatchExact m =
-            case m of
-                Exact _ ->
-                    True
-
-                _ ->
-                    False
-    in
-    List.all isMatchExact guess
-
-
-isGameWon model =
-    -- One guess is all green
-    List.any isGuessCorrect model.guesses
-
-
-view : Model -> Html Msg
-view model =
-    layout [ width fill, height fill ]
-        (column [ width (fill |> maximum 500), height fill, centerX, bgCyan ]
-            [ viewHeader model
-            , viewGridArea model
-            , viewEndGame model
-            , viewKeyboardArea model
-            ]
-        )
-
-
-viewHeader model =
-    row
-        [ width fill
-
-        --, Border.color (rgb255 255 0 0)
-        --, Border.widthEach { top = 0, bottom = 1, left = 0, right = 0 }
-        ]
-        [ viewHeaderBurger model
-        , viewHeaderDate model
-        , viewHeaderTime model
-        ]
-
-
-viewHeaderBurger model =
-    el [ alignLeft, bgPink ]
-        (text <|
-            String.fromInt <|
-                daysSinceStart model.timestamp
-        )
-
-
-viewHeaderDate model =
-    let
-        date =
-            model.timestamp
-    in
-    el [ centerX, bgYell ] (text <| toUtcDate date)
-
-
-viewHeaderTime model =
-    let
-        date =
-            model.timestamp
-    in
-    el [ alignRight, bgPink ] (text <| toUtcTime date)
-
-
-toUtcTime : Time.Posix -> String
-toUtcTime time =
-    String.fromInt (Time.toHour Time.utc time)
-        ++ ":"
-        ++ String.fromInt (Time.toMinute Time.utc time)
-        ++ ":"
-        ++ String.fromInt (Time.toSecond Time.utc time)
-        ++ " (UTC)"
-
-
-toUtcDate : Time.Posix -> String
-toUtcDate time =
-    String.fromInt (Time.toYear Time.utc time)
-        ++ "-"
-        ++ toMonthNumber (Time.toMonth Time.utc time)
-        ++ "-"
-        ++ String.fromInt (Time.toDay Time.utc time)
-
-
-toMonthNumber : Time.Month -> String
-toMonthNumber month =
-    case month of
-        Jan ->
-            "01"
-
-        Feb ->
-            "02"
-
-        Mar ->
-            "03"
-
-        Apr ->
-            "04"
-
-        May ->
-            "05"
-
-        Jun ->
-            "06"
-
-        Jul ->
-            "07"
-
-        Aug ->
-            "08"
-
-        Sep ->
-            "09"
-
-        Oct ->
-            "10"
-
-        Nov ->
-            "11"
-
-        Dec ->
-            "12"
-
-
-
--- A tile in the game, it can be empty or contains a matched char
-
-
-type Tile
-    = EmptyTile
-    | FilledTile MatchedChar
-    | UncheckedTile Char
-
-
-viewGridArea : Model -> Element Msg
-viewGridArea model =
-    el [ bgYell, width fill, height (fillPortion 8) ] (viewGrid model)
-
-
-emptyTile =
-    EmptyTile
-
-
-emptyWord =
-    List.repeat 5 emptyTile
-
-
-
--- Given a list, it will take the first n element from it; if there are less,
--- they are filled with padFill.
-
-
-padRightTake : Int -> f -> List f -> List f
-padRightTake n padFill aList =
-    List.take n (aList ++ List.repeat n padFill)
-
-
-
--- Convert a list matched chars into a list of (filled) tiles
-
-
-tiledGuess : List MatchedChar -> List Tile
-tiledGuess x =
-    List.map FilledTile x
-
-
-getWords : Model -> List (List Tile)
-getWords model =
-    let
-        -- Convert previous guesses into tiles
-        tiledGuesses =
-            List.map tiledGuess model.guesses
-
-        -- Convert current guess into tiles
-        tiledCurrent =
-            List.map (\c -> UncheckedTile c) model.current
-
-        -- Pad current guess
-        paddedCurrent =
-            padRightTake 5 EmptyTile tiledCurrent
-    in
-    padRightTake
-        6
-        emptyWord
-        (tiledGuesses ++ [ paddedCurrent ])
-
-
-viewGrid : Model -> Element Msg
-viewGrid model =
-    -- column [ centerX, centerY, spacing 5 ] (List.map viewTileRow (getWords model))
-    column [ centerX, centerY, spacing 5 ]
-        (List.map viewTileRow (getWords model))
-
-
-viewTileRow : List Tile -> Element Msg
-viewTileRow word =
-    row [ spacing 5 ]
-        (List.map viewTile
-            (padRightTake 5 EmptyTile word)
-        )
-
-
-tileBgColor tile =
-    case tile of
-        EmptyTile ->
-            bgWhite
-
-        FilledTile match ->
-            case match of
-                Missing _ ->
-                    bgDarkGray
-
-                Exact _ ->
-                    bgGreen
-
-                Present _ ->
-                    bgYellow
-
-                Unknown _ ->
-                    bgGray
-
-        UncheckedTile _ ->
-            bgWhite
-
-
-tileBorderColor tile =
-    case tile of
-        EmptyTile ->
-            colorGray
-
-        FilledTile match ->
-            case match of
-                Missing _ ->
-                    colorDarkGray
-
-                Exact _ ->
-                    colorGreen
-
-                Present _ ->
-                    colorYellow
-
-                Unknown _ ->
-                    colorGray
-
-        UncheckedTile _ ->
-            colorDarkGray
-
-
-tileFontColor : MatchedChar -> Color
-tileFontColor match =
-    case match of
-        Missing _ ->
-            colorWhite
-
-        Exact _ ->
-            colorWhite
-
-        Present _ ->
-            colorBlack
-
-        Unknown _ ->
-            colorWhite
-
-
-tileChar : MatchedChar -> Char
-tileChar match =
-    case match of
-        Missing c ->
-            c
-
-        Exact c ->
-            c
-
-        Present c ->
-            c
-
-        Unknown c ->
-            c
-
-
-viewTile : Tile -> Element Msg
-viewTile tile =
-    el
-        [ width (px 62)
-        , Border.color (tileBorderColor tile)
-        , Border.width 2
-        , height (px 62)
-        , centerX
-        , centerY
-        , tileBgColor tile
-        ]
-        (viewTileChar tile)
-
-
-viewTileChar : Tile -> Element Msg
-viewTileChar tile =
-    case tile of
-        EmptyTile ->
-            el [ centerX, centerY ] (text (String.fromChar ' '))
-
-        FilledTile match ->
-            el
-                [ centerX
-                , centerY
-                , Font.color (tileFontColor match)
-                , Font.size 32
-                , Font.bold
-                ]
-                (text (String.fromChar (tileChar match)))
-
-        UncheckedTile ch ->
-            el
-                [ centerX
-                , centerY
-
-                -- , Font.color (tileFontColor match)
-                , Font.size 32
-                , Font.bold
-                ]
-                (text (String.fromChar ch))
-
-
-
--- KEYBOARD
-
-
-type Keyboard
-    = Key Char
-    | KeyBackspace
-    | KeyEnter
-
-
-viewKeyboardArea : Model -> Element Msg
-viewKeyboardArea model =
-    el [ bgPink, width fill, height (fillPortion 4) ] (viewKeyboard model)
-
-
-viewKeyboard : Model -> Element Msg
-viewKeyboard model =
-    column [ centerX, centerY, spacing 5 ]
-        [ viewKeyboardRow model (List.map Key (String.toList "QWERTYUIOP"))
-        , viewKeyboardRow model (List.map Key (String.toList "ASDFGHJKL"))
-        , viewKeyboardRow model ((KeyEnter :: List.map Key (String.toList "ZXCVBNM")) ++ [ KeyBackspace ])
-        ]
-
-
-viewKeyWidth k =
-    case k of
-        Key _ ->
-            43
-
-        _ ->
-            65
-
-
-viewKeyString k =
-    case k of
-        Key c ->
-            String.fromChar c
-
-        KeyEnter ->
-            "INVIO"
-
-        KeyBackspace ->
-            "<-"
-
-
-viewKeyEvent k =
-    case k of
-        Key c ->
-            Ev.onClick (KeyPressed c)
-
-        KeyBackspace ->
-            Ev.onClick Backspace
-
-        KeyEnter ->
-            Ev.onClick Confirm
-
-
-bestLetterColor : Model -> Char -> MatchedChar
-bestLetterColor model char =
-    let
-        -- Given a matched character and a previous status, improves the status
-        -- with the new information acquired
-        improve : MatchedChar -> MatchedChar -> MatchedChar
-        improve ch st =
-            case ch of
-                Exact c ->
-                    if c == char then
-                        -- If we find an exact guess, that's the best possible
-                        Exact char
-
-                    else
-                        -- The character is different, leave state as is
-                        st
-
-                Present c ->
-                    if c == char then
-                        -- The character is present somewhere, if the presence
-                        -- status was unknown, we can improve on it
-                        case st of
-                            Unknown _ ->
-                                Present char
-
-                            _ ->
-                                -- Cannot improve if it's missing or exact
-                                st
-
-                    else
-                        st
-
-                Missing c ->
-                    if c == char then
-                        -- The character is missing somewhere, if the presence
-                        -- status was unknown, we can improve on it
-                        case st of
-                            Unknown _ ->
-                                Missing char
-
-                            _ ->
-                                st
-
-                    else
-                        st
-
-                Unknown c ->
-                    -- Cannot improve with no information
-                    st
-
-        -- Initially, we say that char is unknown
-        initialState =
-            Unknown char
-    in
-    List.foldl improve initialState (List.concat model.guesses)
-
-
-
--- Returns the color of a keyboard button depending on matching of past guesses
-
-
-buttonColor : Model -> Keyboard -> Attr d m
-buttonColor model k =
-    -- TODO the color is the "best" match found so far for a letter: if C is
-    -- Present in the first guess (yellow) and Exact in the second guess (green)
-    -- the C key should be colored green.
-    case k of
-        Key ch ->
-            tileBgColor (FilledTile (bestLetterColor model (Debug.log "check color del bottone" ch)))
-
-        KeyBackspace ->
-            bgCyan
-
-        KeyEnter ->
-            bgCyan
-
-
-
--- Creates the element for a keyboard button. It will highlight the element
--- depending on the current guesses.
-
-
-viewMakeButton : Model -> Keyboard -> Element Msg
-viewMakeButton model k =
-    el
-        [ buttonColor model k
-
-        -- , tileFontColor TILE
-        -- , tileBgColor TILE
-        , height (px 58)
-        , width (px (viewKeyWidth k))
-        , viewKeyEvent k
-        ]
-        (el [ centerX, centerY ] (text (viewKeyString k)))
-
-
-viewKeyboardRow : Model -> List Keyboard -> Element Msg
-viewKeyboardRow model keys =
-    row [ spacing 5, centerX ]
-        (List.map (viewMakeButton model) keys)
-
-
-
--- Show pop-up
-
-
-viewEndGame : Model -> Element Msg
-viewEndGame model =
-    el
-        [ centerX
-        , centerY
-        , height (fillPortion 1)
-        , Font.size 32
-        ]
-        (if isGameEnded model then
-            if isGameWon model then
-                text "🎉"
-
-            else
-                text "🥺"
-
-         else
-            text ""
-        )
-
-
-
---- COLORS
-
-
-colorGray =
-    rgb255 212 212 212
-
-
-colorDarkGray =
-    rgb255 88 67 85
-
-
-colorWhite =
-    rgb255 255 251 232
-
-
-colorBlack =
-    rgb255 21 21 21
-
-
-colorGreen =
-    rgb255 128 0 128
-
-
-colorYellow =
-    rgb255 255 223 0
-
-
-colorGleam =
-    rgb255 255 175 243
-
-
-bgGray =
-    Background.color colorGray
-
-
-bgDarkGray =
-    Background.color colorDarkGray
-
-
-bgWhite =
-    Background.color colorGleam
-
-
-bgGreen =
-    Background.color colorGreen
-
-
-bgYellow =
-    Background.color colorYellow
-
-
-
--- colors used to debug UI
-
-
-bgYell =
-    Background.color colorWhite
-
-
-bgCyan =
-    Background.color colorWhite
-
-
-bgPink =
-    Background.color colorWhite
-
-
-
---- EOF
