@@ -11,6 +11,7 @@ import Json.Decode as Decode
 import Ports
 import Process
 import Task
+import Theme
 import Time
 import Types exposing (Dialog(..), Model, Msg(..))
 import Validate exposing (isParola)
@@ -34,6 +35,7 @@ type alias Flags =
     , baseUrl : String
     , hash : String
     , isDark : Bool
+    , style : Decode.Value
     , history : Decode.Value
     }
 
@@ -54,6 +56,7 @@ init flags =
             , height = flags.height
             , baseUrl = flags.baseUrl
             , isDark = flags.isDark
+            , style = Theme.fromFlags flags.style
             , history = history
             , mode = Daily (Calendar.today now)
             , current = ""
@@ -224,7 +227,7 @@ confirmGuess model =
     ( { model | history = history, current = "", revealing = True, toast = Nothing }
     , Cmd.batch
         [ Ports.saveHistory (History.encode history)
-        , Process.sleep View.revealDuration
+        , Process.sleep (View.revealDuration model)
             |> Task.perform (\_ -> RevealDone)
         ]
     )

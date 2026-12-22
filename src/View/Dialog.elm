@@ -71,7 +71,7 @@ view theme model dialog =
             , padding 24
             , spacing 20
             , Background.color theme.surface
-            , Border.rounded 28
+            , Border.rounded (theme.look.round * 7 // 6)
             , attribute "role" "dialog"
             , attribute "aria-modal" "true"
             , Ui.label title
@@ -102,6 +102,11 @@ attribute name value =
     htmlAttribute (Html.Attributes.attribute name value)
 
 
+square : Int -> { width : Int, height : Int }
+square side =
+    { width = side, height = side }
+
+
 prose : List (Attribute msg) -> String -> Element msg
 prose attrs content =
     paragraph (spacing 6 :: attrs) [ text content ]
@@ -117,10 +122,10 @@ viewHelp theme =
         example matched char meaning =
             row [ spacing 14, width fill ]
                 [ el
-                    ([ width (px 48), height (px 48), Font.size 26, Font.bold ]
-                        ++ Ui.blockAttr theme 48 matched
+                    ([ width (px 48), height (px 48), Font.size (48 * theme.look.letter // 100), Ui.letterWeight theme ]
+                        ++ Ui.block theme (square 48) (Ui.Solved matched)
                     )
-                    (el [ centerX, centerY ] (text (String.fromChar char)))
+                    (Ui.glyph theme (square 48) (Ui.Solved matched) (text (Ui.letterCase theme (String.fromChar char))))
                 , prose [ width fill ] meaning
                 ]
     in
@@ -181,7 +186,7 @@ viewArchive theme model month =
 legend : Theme -> MatchedChar -> String -> Element Msg
 legend theme matched name =
     row [ spacing 6 ]
-        [ el ([ width (px 16), height (px 16) ] ++ Ui.blockAttr theme 16 matched) none
+        [ el ([ width (px 16), height (px 16) ] ++ Ui.block theme (square 16) (Ui.Solved matched)) none
         , text name
         ]
 
@@ -196,7 +201,7 @@ viewDay theme model today cell =
             el [ width fill ] (el [ centerX, width (px side), height (px side) ] content)
 
         number day =
-            el [ centerX, centerY ] (text (String.fromInt (Calendar.dayNumber day)))
+            text (String.fromInt (Calendar.dayNumber day))
     in
     case cell of
         Nothing ->
@@ -208,31 +213,27 @@ viewDay theme model today cell =
 
             else
                 let
-                    ( look, result ) =
+                    ( kind, result ) =
                         case History.outcomeOfDay day model.history of
                             Just (Won _) ->
-                                ( Ui.blockAttr theme side (Exact ' '), "vinta" )
+                                ( Ui.Solved (Exact ' '), "vinta" )
 
                             Just Lost ->
-                                ( Ui.blockAttr theme side (Missing ' '), "persa" )
+                                ( Ui.Solved (Missing ' '), "persa" )
 
                             Just Playing ->
-                                ( Ui.blockAttr theme side (Present ' '), "in corso" )
+                                ( Ui.Solved (Present ' '), "in corso" )
 
                             Nothing ->
-                                ( [ Border.color theme.line
-                                  , Border.rounded 10
-                                  , mouseOver [ Background.color theme.typed ]
-                                  ]
-                                , "da giocare"
-                                )
+                                ( Ui.Empty, "da giocare" )
                 in
                 frame <|
                     Ui.button
                         ([ width (px side)
                          , height (px side)
-                         , Border.width 2
                          , Font.size 16
+                         , htmlAttribute
+                            (Html.Attributes.classList [ ( "to-play", kind == Ui.Empty ) ])
                          , if Daily day == model.mode then
                             Font.extraBold
 
@@ -240,9 +241,9 @@ viewDay theme model today cell =
                             Font.medium
                          , Ui.label (Calendar.dayLabel day ++ ", " ++ result)
                          ]
-                            ++ look
+                            ++ Ui.block { theme | background = theme.surface } (square side) kind
                         )
-                        { onPress = Just (Play (Daily day)), label = number day }
+                        { onPress = Just (Play (Daily day)), label = Ui.glyph theme (square side) kind (number day) }
 
 
 
@@ -340,7 +341,7 @@ viewChallenge theme word =
             , Background.color theme.background
             , Border.color theme.typedLine
             , Border.width 2
-            , Border.rounded 14
+            , Border.rounded (theme.look.round * 7 // 12)
             , Font.size 28
             , Font.bold
             , Font.center

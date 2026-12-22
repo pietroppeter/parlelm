@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "elm make src/Main.elm --optimize --output=static/main.js",
-    "test": "elm-test",
+    "test": "elm-test && node --test tests/styles.test.js",
     "format": "elm-format --yes src tests"
   },
   "devDependencies": {

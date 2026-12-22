@@ -4,6 +4,7 @@ import Calendar
 import Game exposing (Mode)
 import History exposing (History)
 import Json.Decode
+import Theme
 import Time
 
 
@@ -13,6 +14,7 @@ type alias Model =
     , height : Int
     , baseUrl : String
     , isDark : Bool
+    , style : Theme.Style
     , history : History
     , mode : Mode
     , current : String

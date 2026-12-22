@@ -14,6 +14,7 @@ What it does:
 - calendar with your past games, where you can also play the days you missed
 - custom games: choose a word and send the link to a friend
 - share the result of a game
+- styles to choose, mix and change at [parle.it/stile](https://parle.it/stile/)
 - light and dark theme, on screen and physical keyboard
 
 Started at [![Open Source Saturday](https://img.shields.io/badge/%E2%9D%A4%EF%B8%8F-open%20source%20saturday-F64060.svg)](https://www.meetup.com/it-IT/Open-Source-Saturday-Milano/)
@@ -21,6 +22,19 @@ Shared project by @pietroppeter (beginner in Elm and functional languages) and @
 
 We also tried (on the first meetup) to have a NixOS based Elm setup with help by @kristoff-it but it did not work out.
 In the end it is actually very simple to just setup elm with the installer.
+
+## Styles
+
+The page at `/stile/` is an editor, with a guide in Italian for whoever is not into this kind of things. The style is all in the address, and the game reads it from there:
+
+- `?stile=hokusai` is a ready-made style: `munari`, `sottsass`, `carle`, `lionni`, `bruna`, `matisse`, `hokusai`, `kusama`, `tanaka`, `iwasaki`, or `oggi` for the default one
+- `colori`, `forme`, `carattere`, `trame` and `animazioni` take one part from another style: `?stile=munari&colori=hokusai&animazioni=carle`
+- `tema=chiaro` or `tema=scuro` chooses the theme
+- `chiaro.exact=0a7d5c` and `scuro.exact=0a7d5c` change one color, with the names of `src/Theme.elm`
+- `forma.exact`, `forma.present`, `forma.missing`, `forma.typed` and `forma.key` change one shape, `font` the font
+- `scopri`, `scrivi`, `rifiuta` and `vinci` change one animation, `velocita=150` their speed
+
+The other parameters are in `NUMBERS` and `CHOICES` in `static/styles.js`. What is not valid is ignored, and without parameters the game has its usual look.
 
 ## Building
 
@@ -37,7 +51,7 @@ Every push to `main` is tested, built and published to GitHub Pages.
 
 ## Tests
 
-The tests are in the `tests` folder and use elm-explorations/test and node-test-runner:
+The tests are in the `tests` folder. Those of the game use elm-explorations/test and node-test-runner, those of the styles the test runner of Node:
 
 ```
 npm test
@@ -52,4 +66,7 @@ npm test
 - `src/Calendar.elm`: days, months and when the word changes
 - `src/Challenge.elm`: links of the custom games
 - `src/Parole.elm`: the dictionary and the list of secret words
-- `static/`: page, animations, font ([Bricolage Grotesque](https://github.com/ateliertriay/bricolage), OFL license) and `ports.js`, the bridge to the browser
+- `src/Theme.elm`: the default style, and the decoder of the others
+- `static/styles.js`: the styles and how they are written in the address
+- `static/stile/`: the style editor
+- `static/`: page, `animations.css`, fonts of the styles (`fonts/README.txt`), font of the game ([Bricolage Grotesque](https://github.com/ateliertriay/bricolage), OFL license) and `ports.js`, the bridge to the browser

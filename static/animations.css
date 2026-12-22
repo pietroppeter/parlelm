@@ -1,0 +1,180 @@
+/* The animations of the styles, shared by the game and by the style editor.
+   --beat is how long a tile takes to turn, --col the column of the tile.
+   src/View.elm waits for the end of a row: see revealDuration. */
+
+:root { --beat: 360ms; }
+.col-0 { --col: 0; }
+.col-1 { --col: 1; }
+.col-2 { --col: 2; }
+.col-3 { --col: 3; }
+.col-4 { --col: 4; }
+
+/* A letter has been typed */
+.typing-pop { animation: typing-pop calc(var(--beat) * 0.3) ease-out; }
+@keyframes typing-pop { from { transform: scale(0.86); } }
+
+.typing-molla { animation: typing-molla calc(var(--beat) * 0.9) ease-out; }
+@keyframes typing-molla {
+  0% { transform: scale(0.6); }
+  40% { transform: scale(1.14); }
+  70% { transform: scale(0.95); }
+}
+
+.typing-cade { animation: typing-cade calc(var(--beat) * 0.6) ease-in; }
+@keyframes typing-cade {
+  0% { transform: translateY(-40%) rotate(-7deg); opacity: 0; }
+  75% { transform: translateY(5%) rotate(2deg); opacity: 1; }
+}
+
+.typing-sfuma { animation: typing-sfuma calc(var(--beat) * 0.6) ease-out; }
+@keyframes typing-sfuma { from { opacity: 0; } }
+
+/* The colors of a row are revealed, one tile after the other. The tile already has its
+   colors: .face is the typed letter, on top of it until the animation takes it away. */
+.face { opacity: 0; }
+
+[class*="reveal-"], [class*="reveal-"] .face {
+  animation-duration: var(--beat);
+  animation-delay: calc(var(--beat) * 0.472 * var(--col));
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: backwards;
+}
+
+.reveal-gira .face, .reveal-volta .face, .reveal-salto .face, .reveal-timbro .face {
+  animation-name: face-half;
+  animation-timing-function: step-end;
+}
+@keyframes face-half {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.reveal-gira { animation-name: reveal-gira; }
+@keyframes reveal-gira { 50% { transform: scaleY(0); } }
+
+.reveal-volta { animation-name: reveal-volta; }
+@keyframes reveal-volta { 50% { transform: scaleX(0); } }
+
+.reveal-salto { animation-name: reveal-salto; }
+@keyframes reveal-salto {
+  15% { transform: scale(1.08, 0.86); }
+  50% { transform: translateY(-34%) scale(0.95, 1.08); }
+  85% { transform: scale(1.08, 0.88); }
+}
+
+.reveal-timbro { animation-name: reveal-timbro; }
+@keyframes reveal-timbro {
+  49% { transform: scale(1); }
+  50% { transform: scale(1.4) rotate(-6deg); }
+  80% { transform: scale(0.92) rotate(1deg); }
+}
+
+.reveal-sfuma .face { animation-name: face-fade; }
+@keyframes face-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.reveal-sipario .face { animation-name: face-curtain; }
+@keyframes face-curtain {
+  from { opacity: 1; clip-path: inset(0 0 0 0); }
+  to { opacity: 1; clip-path: inset(0 50% 0 50%); }
+}
+
+.reveal-marea .face { animation-name: face-tide; }
+@keyframes face-tide {
+  from { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 100%, 50% 100%, 25% 100%, 0 100%); }
+  50% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 45%, 75% 58%, 50% 45%, 25% 58%, 0 45%); }
+  to { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 0, 75% 0, 50% 0, 25% 0, 0 0); }
+}
+
+.reveal-taglio .face { animation-name: face-cut; }
+@keyframes face-cut {
+  from { opacity: 1; clip-path: polygon(0 0, 200% 0, 0 200%); }
+  60% { opacity: 1; clip-path: polygon(0 0, 100% 0, 0 100%); transform: none; }
+  to { opacity: 0; clip-path: polygon(0 0, 100% 0, 0 100%); transform: translate(-30%, 30%) rotate(-25deg); }
+}
+
+.reveal-morso .face {
+  animation-name: face-bite;
+  animation-timing-function: step-end;
+}
+@keyframes face-bite {
+  0% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+  25% { opacity: 1; clip-path: polygon(0 0, 55% 0, 62% 25%, 78% 38%, 100% 45%, 100% 100%, 0 100%); }
+  50% { opacity: 1; clip-path: polygon(0 0, 40% 0, 34% 30%, 50% 45%, 48% 68%, 60% 78%, 62% 100%, 0 100%); }
+  75% { opacity: 1; clip-path: polygon(0 40%, 22% 45%, 30% 62%, 26% 78%, 36% 100%, 0 100%); }
+}
+
+/* The word has been refused. Two names for the same animation, so that it starts again */
+.refuse-scuoti-a { animation: refuse-scuoti-a calc(var(--beat) * 1.05); }
+@keyframes refuse-scuoti-a {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+.refuse-scuoti-b { animation: refuse-scuoti-b calc(var(--beat) * 1.05); }
+@keyframes refuse-scuoti-b {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+.refuse-gelatina-a { animation: refuse-gelatina-a calc(var(--beat) * 1.05); }
+@keyframes refuse-gelatina-a {
+  20% { transform: scale(1.06, 0.88); }
+  45% { transform: scale(0.95, 1.08); }
+  70% { transform: scale(1.02, 0.96); }
+}
+
+.refuse-gelatina-b { animation: refuse-gelatina-b calc(var(--beat) * 1.05); }
+@keyframes refuse-gelatina-b {
+  20% { transform: scale(1.06, 0.88); }
+  45% { transform: scale(0.95, 1.08); }
+  70% { transform: scale(1.02, 0.96); }
+}
+
+.refuse-inclina-a { animation: refuse-inclina-a calc(var(--beat) * 1.05); }
+@keyframes refuse-inclina-a {
+  20%, 60% { transform: rotate(-2.5deg); }
+  40%, 80% { transform: rotate(2.5deg); }
+}
+
+.refuse-inclina-b { animation: refuse-inclina-b calc(var(--beat) * 1.05); }
+@keyframes refuse-inclina-b {
+  20%, 60% { transform: rotate(-2.5deg); }
+  40%, 80% { transform: rotate(2.5deg); }
+}
+
+/* The word has been guessed */
+[class*="win-"] {
+  animation-duration: calc(var(--beat) * 1.7);
+  animation-delay: calc(var(--beat) * 0.28 * var(--col));
+  animation-timing-function: ease-in-out;
+}
+
+.win-onda { animation-name: win-onda; }
+@keyframes win-onda {
+  30% { transform: translateY(-22%); }
+  60% { transform: translateY(9%); }
+}
+
+.win-salto { animation-name: win-salto; }
+@keyframes win-salto {
+  12% { transform: scale(1.1, 0.84); }
+  35% { transform: translateY(-45%) scale(0.95, 1.08); }
+  60% { transform: scale(1.1, 0.86); }
+  75% { transform: translateY(-14%); }
+}
+
+.win-giravolta { animation-name: win-giravolta; }
+@keyframes win-giravolta { to { transform: rotate(360deg); } }
+
+.win-battito { animation-name: win-battito; }
+@keyframes win-battito {
+  20%, 60% { transform: scale(1.16); }
+  40%, 80% { transform: scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="typing-"], [class*="reveal-"], [class*="reveal-"] .face, [class*="refuse-"], [class*="win-"] { animation: none; }
+}
