@@ -4,6 +4,7 @@ import Calendar
 import Game exposing (Mode)
 import History exposing (History)
 import Json.Decode
+import Sharing exposing (Sharing)
 import Theme
 import Time
 
@@ -15,6 +16,7 @@ type alias Model =
     , baseUrl : String
     , isDark : Bool
     , style : Theme.Style
+    , sharing : Sharing
     , history : History
     , mode : Mode
     , current : String

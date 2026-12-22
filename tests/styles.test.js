@@ -62,6 +62,18 @@ test("every animation and font exists", () => {
   for (const [, file] of fonts.matchAll(/url\("(.*?)"\)/g)) assert.ok(fs.existsSync(path.join(__dirname, "../static", file)), file);
 });
 
+test("the shared result: three emoji and a link that may keep the style", () => {
+  for (const style of Stili.STYLES) assert.equal(Stili.emojiOf(style.look.emoji).join(""), style.look.emoji, style.id);
+  const style = Stili.fromQuery("?stile=carle&emoji=❤️👍🏽🇮🇹&link=no");
+  assert.deepEqual(Stili.forElm(style).sharing, { emoji: ["❤️", "👍🏽", "🇮🇹"], hasLink: false });
+  assert.deepEqual(Stili.fromQuery("?" + Stili.toQuery(style)), style);
+  assert.equal(Stili.fromQuery("?stile=carle&emoji=hokusai").look.emoji, Stili.byId("hokusai").look.emoji);
+  assert.equal(Stili.toQuery(Stili.fromQuery("?link=stile")), "stile=oggi&link=stile");
+  for (const wrong of ["abc", "🔴🔴⚫", "🔴⚫", "🔴🟡⚫🟣", ""]) assert.equal(Stili.fromQuery("?emoji=" + wrong), null, wrong);
+  const [exact, present, missing] = Stili.emojiOf(Stili.byId("oggi").look.emoji);
+  assert.ok(read("src/Sharing.elm").includes(`{ exact = "${exact}", present = "${present}", missing = "${missing}", hasLink = True }`));
+});
+
 test("letters can be read on every color", () => {
   const luminance = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

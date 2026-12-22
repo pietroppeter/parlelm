@@ -33,6 +33,8 @@ The page at `/stile/` is an editor, with a guide in Italian for whoever is not i
 - `chiaro.exact=0a7d5c` and `scuro.exact=0a7d5c` change one color, with the names of `src/Theme.elm`
 - `forma.exact`, `forma.present`, `forma.missing`, `forma.typed` and `forma.key` change one shape, `font` the font
 - `scopri`, `scrivi`, `rifiuta` and `vinci` change one animation, `velocita=150` their speed
+- `emoji=🌊🔴⬛` changes the emoji of the shared result (right place, wrong place, missing), `emoji=carle` takes them from another style
+- `link=no` leaves the link out of the shared result, `link=stile` adds the style to it. Challenges always have their link
 
 The other parameters are in `NUMBERS` and `CHOICES` in `static/styles.js`. What is not valid is ignored, and without parameters the game has its usual look.
 
@@ -63,6 +65,7 @@ npm test
 - `src/View.elm` and `src/View/`: board, keyboard and dialogs
 - `src/Word.elm` and `src/Game.elm`: matching and rules of the game
 - `src/History.elm`: saved games and statistics
+- `src/Sharing.elm`: emoji and link of the shared result
 - `src/Calendar.elm`: days, months and when the word changes
 - `src/Challenge.elm`: links of the custom games
 - `src/Parole.elm`: the dictionary and the list of secret words
