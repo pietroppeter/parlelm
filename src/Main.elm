@@ -10,6 +10,7 @@ import History
 import Json.Decode as Decode
 import Ports
 import Process
+import Sharing
 import Task
 import Theme
 import Time
@@ -57,6 +58,7 @@ init flags =
             , baseUrl = flags.baseUrl
             , isDark = flags.isDark
             , style = Theme.fromFlags flags.style
+            , sharing = Sharing.fromFlags flags.style
             , history = history
             , mode = Daily (Calendar.today now)
             , current = ""
@@ -183,7 +185,7 @@ update msg model =
             ( model
             , Ports.share
                 (Game.shareText
-                    { baseUrl = model.baseUrl, today = Calendar.today model.now }
+                    { baseUrl = model.baseUrl, today = Calendar.today model.now, sharing = model.sharing }
                     model.mode
                     (History.guesses model.mode model.history)
                 )

@@ -29,6 +29,10 @@
   // The style in the address, such as ?stile=hokusai, or null for the default one
   var style = Stili.fromQuery(location.search);
 
+  // The address of the game in what is shared, which may keep the style
+  var baseUrl = location.origin + location.pathname;
+  if (style && style.look.link === "stile") baseUrl += "?" + Stili.toQuery(style);
+
   function applyTheme(theme) {
     var root = document.documentElement;
     var colors = (style || Stili.byId("oggi"))[theme];
@@ -55,7 +59,7 @@
       now: Date.now(),
       width: window.innerWidth,
       height: window.innerHeight,
-      baseUrl: location.origin + location.pathname,
+      baseUrl: baseUrl,
       hash: location.hash,
       isDark: theme === "dark",
       style: style && Stili.forElm(style),

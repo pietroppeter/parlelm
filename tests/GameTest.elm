@@ -6,6 +6,7 @@ import Game exposing (Mode(..), Outcome(..))
 import History exposing (History)
 import Json.Decode as Decode
 import Parole
+import Sharing
 import Test exposing (Test, describe, test)
 import Validate
 import Word exposing (MatchedChar(..))
@@ -58,16 +59,26 @@ suite =
         , describe "shared text"
             [ test "today" <|
                 \_ ->
-                    Game.shareText { baseUrl = "https://parle.it/", today = 3 } (Daily 3) [ Validate.secretWord 3 ]
+                    Game.shareText { baseUrl = "https://parle.it/", today = 3, sharing = Sharing.default } (Daily 3) [ Validate.secretWord 3 ]
                         |> Expect.equal "Parlelm 3 1/6\n🟣🟣🟣🟣🟣\nhttps://parle.it/"
             , test "a past day has its own link" <|
                 \_ ->
-                    Game.shareText { baseUrl = "https://parle.it/", today = 4 } (Daily 3) [ Validate.secretWord 3 ]
+                    Game.shareText { baseUrl = "https://parle.it/", today = 4, sharing = Sharing.default } (Daily 3) [ Validate.secretWord 3 ]
                         |> String.endsWith "https://parle.it/#giorno=3"
                         |> Expect.equal True
+            , test "with other emoji and no link" <|
+                \_ ->
+                    Game.shareText
+                        { baseUrl = "https://parle.it/"
+                        , today = 4
+                        , sharing = { exact = "🌊", present = "🔴", missing = "⬛", hasLink = False }
+                        }
+                        (Custom "FURBA")
+                        [ "BUFFA" ]
+                        |> Expect.equal "Parlelm sfida X/6\n🔴🌊🔴⬛🌊"
             , test "never contains the word of a challenge" <|
                 \_ ->
-                    Game.shareText { baseUrl = "https://parle.it/", today = 4 } (Custom "FURBA") (List.repeat 6 "BUFFA")
+                    Game.shareText { baseUrl = "https://parle.it/", today = 4, sharing = Sharing.default } (Custom "FURBA") (List.repeat 6 "BUFFA")
                         |> Expect.equal
                             ("Parlelm sfida X/6\n"
                                 ++ String.repeat 6 "🟡🟣🟡⚫🟣\n"

@@ -14,9 +14,11 @@ const NAMES = {
 };
 const PAIRS = { ink: ["background","surface","typed","key"], muted: ["background","surface"], accent: ["background"], accentInk: ["accent"], exactInk: ["exact"], presentInk: ["present"], missingInk: ["missing"] };
 const STATES = { exact: "Al posto giusto", present: "In un altro posto", missing: "Assente", typed: "Scritta o vuota", key: "Tasti" };
-const TABS = { guida: "Guida", versioni: "Versioni", mix: "Mescola", colori: "Colori", forme: "Forme", carattere: "Carattere", trame: "Trame", animazioni: "Animazioni", salva: "Salva" };
-const PARTS = { colori: "Colori", forme: "Forme", carattere: "Carattere", trame: "Trame", animazioni: "Animazioni" };
+const TABS = { guida: "Guida", versioni: "Versioni", mix: "Mescola", colori: "Colori", forme: "Forme", carattere: "Carattere", trame: "Trame", animazioni: "Animazioni", condivisione: "Condivisione", salva: "Salva" };
+const PARTS = { colori: "Colori", forme: "Forme", carattere: "Carattere", trame: "Trame", animazioni: "Animazioni", emoji: "Emoji" };
 const PICKS = [["Allegro, per giocare con i bambini", "carle"], ["Tranquillo, che non stanca gli occhi", "iwasaki"], ["Chiaro e deciso, si legge da lontano", "bruna"], ["Elegante, con un’aria antica", "hokusai"], ["Semplice, solo forme e colori", "munari"], ["Pazzo, che si fa notare", "kusama"]];
+const EMOJI = ["🟩🟨⬛", "💚💛🖤", "🍓🍌🫐", "🍕🍋🧄", "🐸🐥🐜", "⭐🌙☁️", "😍🤔😴", "👍👀👎"]; // oltre a quelle degli stili
+const PLACES = ["Al posto giusto", "In un altro posto", "Assente"];
 
 // ---- stato
 const from = s => ({ light: clone(s.light), dark: clone(s.dark), look: clone(s.look) });
@@ -103,6 +105,10 @@ const dialog = (t, L, btn) => {
   } else return "";
   return `<div class="dlg" style="${type(S)}--w:${L.weight};color:${t.ink};background:${alpha(dark ? "#0a040a" : t.ink, dark ? 65 : 45)}"><div style="background:${t.surface};border-radius:${Math.min(28, L.round * 1.17)}px"><h3>${title}${ico("close")}</h3>${html}</div></div>`;
 };
+const message = () => { // come shareText in src/Game.elm
+  const [exact, present, missing] = Stili.emojiOf(S.look.emoji), e = { exact, present, missing }, base = new URL("../", location.href).href;
+  return ["Parlelm 1814 3/6", ...["CARTE", "SOGNI", SECRET].map(g => match(g, SECRET).map(m => e[m]).join("")), ...(S.look.link === "no" ? [] : [S.look.link === "stile" ? base + "?" + Stili.toQuery(S) : base])].join("\n");
+};
 const link = () => new URL("../?" + query(), location.href).href;
 const fit = () => { const f = $("#fit"), k = Math.min(1.15, f.clientWidth / 390, f.clientHeight / 720); $("#phone").style.transform = `scale(${k}) translateX(-50%)`; $("#phone").style.top = Math.max(0, (f.clientHeight - 720 * k) / 2) + "px"; };
 const draw = () => {
@@ -111,7 +117,7 @@ const draw = () => {
   $("#phone").innerHTML = game(); motion = ""; if (h) $(`#phone [data-key="${h}"]`)?.focus();
   st.setProperty("--st", t.key === t.background ? t.accent : t.key); st.setProperty("--stbg", t.background); st.setProperty("--stfg", contrast(t.ink, t.background) > 4.5 ? t.ink : lum(t.background) > .18 ? "#111111" : "#ffffff");
   $("#undo").disabled = !past.length; $("#redo").disabled = !next.length;
-  $("#mode").setAttribute("aria-pressed", dark); $("#mode").textContent = dark ? "Tema chiaro" : "Tema scuro"; $("#screen").value = screen; $("#play").href = "../?" + query(); if ($("#link")) $("#link").textContent = link();
+  $("#mode").setAttribute("aria-pressed", dark); $("#mode").textContent = dark ? "Tema chiaro" : "Tema scuro"; $("#screen").value = screen; $("#play").href = "../?" + query(); if ($("#link")) $("#link").textContent = link(); if ($("#msg")) $("#msg").textContent = message();
 };
 
 // ---- pannelli
@@ -129,10 +135,15 @@ const PANEL = {
 <li><strong>Guardalo anche di sera</strong><p>Premi “Tema scuro”: ogni versione ne ha uno.</p></li>
 <li><strong>Cambia qualcosa, se ti va</strong><p>In <button class="lk" data-tab="mix">Mescola</button> prendi i colori da uno stile e le forme da un altro. Le altre schede servono per i dettagli. Se non ti piace, la freccia ↶ torna indietro.</p></li>
 <li><strong>Gioca</strong><p>Premi “Gioca così”: si apre il gioco vero, con la parola di oggi e il tuo tema.</p></li>
-<li><strong>Tieni l’indirizzo</strong><p>Il tema è scritto nell’indirizzo della pagina. Salvala nei preferiti per ritrovarlo, o premi <button class="lk" data-copy>Copia il link</button> e mandalo a un amico. Se apri il gioco senza quell’indirizzo rivedi il tema di sempre, ma le tue partite ci sono tutte.</p></li></ol>`,
+<li><strong>Tieni l’indirizzo</strong><p>Il tema è scritto nell’indirizzo della pagina. Salvala nei preferiti per ritrovarlo, o premi <button class="lk" data-copy>Copia il link</button> e mandalo a un amico. Se apri il gioco senza quell’indirizzo rivedi il tema di sempre, ma le tue partite ci sono tutte.</p></li>
+<li><strong>Scegli cosa mandi agli amici</strong><p>In <button class="lk" data-tab="condivisione">Condivisione</button> cambi le emoji del risultato e decidi se metterci il link.</p></li></ol>`,
   animazioni: () => `<p class="soft">Tocca un’animazione per vederla nell’anteprima.</p>${Object.entries(RADIO).map(([k, [l, all]]) => `<h2>${l}</h2>${opts(Object.keys(all), S.look[k], `data-anim="${k}" data-name`, x => all[x]).replaceAll('class="opt"', 'class="opt demo"')}`).join("")}<h2>Velocità</h2>${slider("speed", "Per cento", 50, 200)}<p class="soft">Chi ha chiesto al telefono o al computer di ridurre i movimenti non vede animazioni.</p>`,
+  condivisione: () => { const all = [...new Set([...STYLES.map(s => s.look.emoji), ...EMOJI])], mine = Stili.emojiOf(S.look.emoji);
+    return `<p class="soft">Il messaggio che parte quando premi “Condividi” a fine partita.</p><p id="msg"></p>
+<h2>Emoji</h2>${opts(all, S.look.emoji, "data-emoji", x => x, "emoji")}<h2>Le tue emoji</h2><div class="own">${PLACES.map((l, i) => `<label for="em-${i}"><input id="em-${i}" data-em="${i}" value="${mine[i]}" autocomplete="off" spellcheck="false">${l}</label>`).join("")}</div><p id="emwarn" role="status" hidden></p><p class="soft">Tocca una casella e scegli un’emoji dalla tastiera: prende il posto di quella che c’era.</p>
+<h2>Link al gioco</h2><div class="seg">${Object.entries(Stili.LINK).map(([k, l]) => `<button data-link="${k}" aria-pressed="${S.look.link === k}">${l}</button>`).join("")}</div><p class="soft">“Con questo stile” fa aprire il gioco vestito come il tuo. Se sfidi un amico con una parola scelta da te il link c’è sempre, perché serve per giocare.</p>`; },
   versioni: () => `<p class="soft">Tocca una versione per vederla nel gioco, poi cambiala come vuoi. Ognuna ha il tema chiaro e quello scuro. <a href="#guida">Come si sceglie?</a></p><div class="cards">${[...STYLES.slice(1), STYLES[0]].map(s => { const t = s[dark ? "dark" : "light"]; return `<button class="card" data-style="${s.id}" aria-pressed="${Object.keys(PARTS).every(p => src[p] === s.id)}" style="background-color:${t.background};color:${t.ink};${tex(s.look.bgTex, t.texture, s.look.bgAlpha * .6, s.look.bgSize * .8)}">${mini(s, t, 27)}<strong style="${type(s)}">${s.name}</strong><span class="w">${s.who}</span><span class="s">${s.story}</span></button>`; }).join("")}</div>`,
-  mix: () => `<p class="soft">Una scelta per colonna: per esempio i colori di Hokusai, le forme di Munari e il carattere di Bruna.</p><div class="act"><button class="b" data-random>Mescola a caso</button></div><table><thead><tr><th><span hidden>Stile</span></th>${Object.values(PARTS).map(p => `<th>${p}</th>`).join("")}</tr></thead><tbody>${[...STYLES.slice(1), STYLES[0]].map(s => { const t = s[dark ? "dark" : "light"], cell = { colori: `<span class="dots" style="display:flex">${["background","exact","present","missing"].map(k => `<i style="background:${t[k]};box-shadow:inset 0 0 0 1px #8885"></i>`).join("")}</span>`, forme: ["exact","present"].map(k => `<i style="width:23px;height:23px;background:currentColor;${clip(SHAPES[s.look.shapes[k]], 23, 23)}"></i>`).join(""), carattere: `<span style="${type(s)}font-size:21px;line-height:1">Ag</span>`, trame: `<span style="width:44px;height:28px;background-color:${t.background};${tex(s.look.bgTex !== "nessuna" ? s.look.bgTex : s.look.tileTex, s.look.bgTex !== "nessuna" ? t.texture : t.exact, 85, 20)}box-shadow:0 0 0 1px #8885"></span>`, animazioni: REVEAL[s.look.reveal].split(" ")[0] }; const who = s.id === "oggi" ? "Oggi" : s.who.split(",")[0].split(" ").pop(); return `<tr><th scope="row">${who}</th>${Object.keys(PARTS).map(p => `<td><button data-mix="${p}" data-from="${s.id}" aria-pressed="${src[p] === s.id}" aria-label="${PARTS[p]}: ${who}">${cell[p]}</button></td>`).join("")}</tr>`; }).join("")}</tbody></table>`,
+  mix: () => `<p class="soft">Una scelta per colonna: per esempio i colori di Hokusai, le forme di Munari e il carattere di Bruna.</p><div class="act"><button class="b" data-random>Mescola a caso</button></div><table><thead><tr><th><span hidden>Stile</span></th>${Object.values(PARTS).map(p => `<th>${p}</th>`).join("")}</tr></thead><tbody>${[...STYLES.slice(1), STYLES[0]].map(s => { const t = s[dark ? "dark" : "light"], cell = { colori: `<span class="dots" style="display:flex">${["background","exact","present","missing"].map(k => `<i style="background:${t[k]};box-shadow:inset 0 0 0 1px #8885"></i>`).join("")}</span>`, forme: ["exact","present"].map(k => `<i style="width:23px;height:23px;background:currentColor;${clip(SHAPES[s.look.shapes[k]], 23, 23)}"></i>`).join(""), carattere: `<span style="${type(s)}font-size:21px;line-height:1">Ag</span>`, trame: `<span style="width:44px;height:28px;background-color:${t.background};${tex(s.look.bgTex !== "nessuna" ? s.look.bgTex : s.look.tileTex, s.look.bgTex !== "nessuna" ? t.texture : t.exact, 85, 20)}box-shadow:0 0 0 1px #8885"></span>`, animazioni: REVEAL[s.look.reveal].split(" ")[0], emoji: `<span class="col3">${Stili.emojiOf(s.look.emoji).map(x => `<span>${x}</span>`).join("")}</span>` }; const who = s.id === "oggi" ? "Oggi" : s.who.split(",")[0].split(" ").pop(); return `<tr><th scope="row">${who}</th>${Object.keys(PARTS).map(p => `<td><button data-mix="${p}" data-from="${s.id}" aria-pressed="${src[p] === s.id}" aria-label="${PARTS[p]}: ${who}">${cell[p]}</button></td>`).join("")}</tr>`; }).join("")}</tbody></table>`,
   colori: () => { const t = T(); return `<div class="seg"><button data-mode="0" aria-pressed="${!dark}">Tema chiaro</button><button data-mode="1" aria-pressed="${dark}">Tema scuro</button></div>${Object.entries(NAMES).map(([g, ks]) => `<h2>${g}</h2><div class="cols">${Object.entries(ks).map(([k, l]) => `<div class="col ${focusKey === k ? "on" : ""}" data-row="${k}"><input type="color" id="c-${k}" data-col="${k}" value="${t[k]}" aria-label="${g}, ${l}"><label for="h-${k}">${l}</label><input type="text" id="h-${k}" data-hex="${k}" value="${t[k]}" maxlength="7" spellcheck="false" autocomplete="off">${PAIRS[k] ? `<div class="warn" data-warn="${k}" hidden><span> </span><button data-fix="${k}">Sistema</button></div>` : ""}</div>`).join("")}</div>`).join("")}<h2>Tutta la tavolozza</h2><label class="sl" for="hue"><span>Gira le tinte</span><input id="hue" type="range" min="-180" max="180" value="0" data-shift="h"><output>0°</output></label><label class="sl" for="sat"><span>Intensità</span><input id="sat" type="range" min="-100" max="100" value="0" data-shift="s"><output>0</output></label><p class="soft">Nell’anteprima puoi toccare una casella per arrivare al suo colore.</p>`; },
   forme: () => { const t = T(); return `<h2>Forma delle caselle</h2><div class="seg">${Object.entries(STATES).map(([k, l]) => `<button data-slot="${k}" aria-pressed="${slot === k}">${l}</button>`).join("")}</div>${opts(Object.keys(SHAPES), S.look.shapes[slot], "data-shape", k => tile(slot, "A", 50, 50, { look: { ...S.look, shapes: { ...S.look.shapes, [slot]: k } } }, t, { style: type(S) }) + SHAPES[k].l)}<h2>Misure</h2>${slider("gap", "Spazio tra le caselle", 0, 12)}${slider("border", "Bordo delle vuote", 0, 6)}${slider("outline", "Contorno delle piene", 0, 6)}${slider("round", "Angoli dei pulsanti", 0, 24)}`; },
   carattere: () => `${opts(Object.keys(FONTS), S.look.font, "data-font", k => `<b style="font-family:'${k}',${FONTS[k]};font-weight:${S.look.weight}">Fiore</b>${k}`, "fonts")}<h2>Misure</h2>${slider("weight", "Peso", 400, 900)}${slider("letter", "Grandezza delle lettere", 36, 76)}<h2>Lettere</h2><div class="seg"><button data-lower="0" aria-pressed="${!S.look.lower}">MAIUSCOLE</button><button data-lower="1" aria-pressed="${S.look.lower}">minuscole</button></div>`,
@@ -141,7 +152,7 @@ const PANEL = {
 };
 const body = () => {
   $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join("");
-  $("#body").innerHTML = PANEL[tab](); if (tab === "colori") warnings();
+  $("#body").innerHTML = PANEL[tab](); if (tab === "colori") warnings(); if (tab === "condivisione") $("#msg").textContent = message();
 };
 const go = k => { tab = k; body(); $("#body").scrollTop = 0; const p = $("#panel"); if (innerWidth <= 860) { const y = p.offsetTop - $("#stage").offsetHeight; if (scrollY > y) scrollTo(0, y); } $(`[data-tab="${k}"]`).scrollIntoView({ block: "nearest", inline: "nearest" }); persist(); };
 let sayT; const say = s => { const e = $("#say"); e.textContent = s; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => e.hidden = true, 2600); };
@@ -187,7 +198,7 @@ const part = (s, p, st) => { if (p === "colori") { s.light = clone(st.light); s.
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.tab) { focusKey = ""; go(d.tab); refocus(`[data-tab="${d.tab}"]`); }
-  else if (d.style) { change(s => Object.assign(s, from(byId(d.style)))); body(); refocus(`[data-style="${d.style}"]`); }
+  else if (d.style) { change(s => { const { link } = s.look; Object.assign(s, from(byId(d.style))); s.look.link = link; }); body(); refocus(`[data-style="${d.style}"]`); }
   else if (d.mix) { change(s => part(s, d.mix, byId(d.from))); body(); refocus(`[data-mix="${d.mix}"][data-from="${d.from}"]`); }
   else if ("random" in d) { change(s => { for (const p in PARTS) part(s, p, STYLES[Math.floor(Math.random() * STYLES.length)]); }); body(); refocus("[data-random]"); }
   else if (d.mode || b.id === "mode") { dark = d.mode ? d.mode === "1" : !dark; draw(); body(); persist(); if (d.mode) refocus(`[data-mode="${d.mode}"]`); }
@@ -198,6 +209,8 @@ document.addEventListener("click", e => {
   else if (d.bg || d.tile) { const k = d.bg ? "bgTex" : "tileTex"; change(s => { s.look[k] = d.bg || d.tile; }); body(); refocus(d.bg ? `[data-bg="${d.bg}"]` : `[data-tile="${d.tile}"]`); }
   else if (d.fix) { change(() => { T()[d.fix] = fix(T(), d.fix); }); body(); }
   else if (d.anim) { change(s => { s.look[d.anim] = d.name; }); demo(d.anim); body(); refocus(`[data-anim="${d.anim}"][data-name="${d.name}"]`); }
+  else if (d.emoji) { change(s => { s.look.emoji = d.emoji; }); body(); refocus(`[data-emoji="${d.emoji}"]`); }
+  else if (d.link) { change(s => { s.look.link = d.link; }); body(); refocus(`[data-link="${d.link}"]`); }
   else if ("save" in d) save();
   else if (d.del) { store(stored().filter(v => v.id !== d.del)); say("Versione eliminata"); body(); }
   else if (d.open) { const v = saved().find(x => x.id === d.open); if (v) { change(s => Object.assign(s, v.S)); body(); refocus(`[data-open="${d.open}"]`); say(`Aperta: ${v.name}`); } }
@@ -208,16 +221,27 @@ document.addEventListener("click", e => {
   else if (b.id === "undo") step(past, next); else if (b.id === "redo") step(next, past);
   else if (b.id === "zoom") { const on = $("#stage").classList.toggle("big"); b.setAttribute("aria-pressed", on); b.textContent = on ? "Riduci" : "Ingrandisci"; }
 });
+const ownEmoji = el => { // tiene l’ultima emoji scritta, e la usa se le tre sono diverse
+  const old = Stili.emojiOf(S.look.emoji), i = +el.dataset.em, others = [..."😀😃😄"].filter(x => !el.value.includes(x));
+  const parts = Intl.Segmenter ? [...new Intl.Segmenter().segment(el.value)].map(x => x.segment) : [...el.value];
+  const last = parts.filter(x => x !== old[i] && Stili.emojiOf(x + others[0] + others[1])).pop();
+  const warn = s => { $("#emwarn").textContent = s; $("#emwarn").hidden = !s; };
+  if (!last) return warn(parts.some(x => x.trim() && x !== old[i]) ? "Qui ci vuole un’emoji." : "");
+  if (old.includes(last)) { el.value = old[i]; return warn(`${last} c’è già: servono tre emoji diverse.`); }
+  warn(""); el.value = last; old[i] = last; change(s => { s.look.emoji = old.join(""); });
+  document.querySelectorAll("[data-emoji]").forEach(b => b.setAttribute("aria-pressed", b.dataset.emoji === S.look.emoji));
+};
 let base = null;
 document.addEventListener("input", e => {
   const el = e.target, d = el.dataset;
   if (d.col) { change(() => { T()[d.col] = el.value; }, d.col + dark); $("#h-" + d.col).value = el.value; warnings(); }
   else if (d.hex) { let v = el.value.trim(); if (v[0] !== "#") v = "#" + v; if (/^#[0-9a-f]{3}$/i.test(v) && e.inputType === "insertFromPaste") v = "#" + [...v.slice(1)].map(c => c + c).join(""); if (/^#[0-9a-f]{6}$/i.test(v)) { v = v.toLowerCase(); change(() => { T()[d.hex] = v; }, d.hex + dark); $("#c-" + d.hex).value = v; warnings(); } }
+  else if (d.em) { if (!e.isComposing) ownEmoji(el); }
   else if (d.num) { const n = +el.value; if (d.num === "speed") { clearTimeout(timer); flipping = false; } change(s => { s.look[d.num] = n; }, d.num); el.nextElementSibling.textContent = n; }
   else if (d.shift) { base = base || clone(T()); const h = +$("#hue").value, sat = +$("#sat").value; change(() => { const t = T(); for (const k of KEYS) { const [a, b, c] = hsl(base[k]); t[k] = hex((a + h + 360) % 360, Math.min(1, b * (1 + sat / 100)), c); } }, "shift"); el.nextElementSibling.textContent = el.value + (d.shift === "h" ? "°" : ""); warnings(); }
   else if (el.id === "vname") draftName = el.value;
 });
-document.addEventListener("change", e => { const d = e.target.dataset; if (d.num === "speed") demo("reveal"); else if (d.shift) { base = null; lastKey = ""; body(); refocus("#" + e.target.id); } else if (d.hex) e.target.value = T()[d.hex]; else if (e.target.id === "screen") { screen = e.target.value; draw(); } });
+document.addEventListener("change", e => { const d = e.target.dataset; if (d.num === "speed") demo("reveal"); else if (d.shift) { base = null; lastKey = ""; body(); refocus("#" + e.target.id); } else if (d.hex) e.target.value = T()[d.hex]; else if (d.em) e.target.value = Stili.emojiOf(S.look.emoji)[d.em]; else if (e.target.id === "screen") { screen = e.target.value; draw(); } });
 document.addEventListener("keydown", e => {
   const typing = e.target.closest("input,textarea,select");
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(typing && typing.type !== "range")) { e.preventDefault(); e.shiftKey ? step(next, past) : step(past, next); return; }

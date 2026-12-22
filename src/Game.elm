@@ -11,6 +11,7 @@ module Game exposing
     )
 
 import Challenge
+import Sharing exposing (Sharing)
 import Validate
 import Word exposing (MatchedChar(..), rematch)
 
@@ -105,8 +106,8 @@ keyStatus guesses char =
 -- SHARING
 
 
-shareText : { baseUrl : String, today : Int } -> Mode -> List String -> String
-shareText { baseUrl, today } mode guesses =
+shareText : { baseUrl : String, today : Int, sharing : Sharing } -> Mode -> List String -> String
+shareText { baseUrl, today, sharing } mode guesses =
     let
         secret =
             solution mode
@@ -134,23 +135,28 @@ shareText { baseUrl, today } mode guesses =
                     ( "Parlelm sfida", Challenge.url baseUrl word )
 
         row guess =
-            String.concat (List.map emoji (match secret guess))
+            String.concat (List.map (emoji sharing) (match secret guess))
     in
     String.join "\n"
         ((title ++ " " ++ score ++ "/" ++ String.fromInt maxGuesses)
             :: List.map row guesses
-            ++ [ url ]
+            ++ (if sharing.hasLink then
+                    [ url ]
+
+                else
+                    []
+               )
         )
 
 
-emoji : MatchedChar -> String
-emoji matched =
+emoji : Sharing -> MatchedChar -> String
+emoji sharing matched =
     case matched of
         Exact _ ->
-            "🟣"
+            sharing.exact
 
         Present _ ->
-            "🟡"
+            sharing.present
 
         _ ->
-            "⚫"
+            sharing.missing
