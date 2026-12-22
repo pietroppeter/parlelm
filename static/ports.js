@@ -26,13 +26,25 @@
     }
   }
 
+  // The style in the address, such as ?stile=hokusai, or null for the default one
+  var style = Stili.fromQuery(location.search);
+
   function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').content =
-      theme === "dark" ? "#1d121e" : "#fffbe8";
+    var root = document.documentElement;
+    var colors = (style || Stili.byId("oggi"))[theme];
+    var look = style && style.look;
+    root.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = colors.background;
+    if (!look) return;
+    root.style.setProperty("--background", colors.background);
+    root.style.setProperty("--ink", colors.ink);
+    root.style.setProperty("--typed", colors.typed);
+    root.style.setProperty("--typed-line", colors.typedLine);
+    root.style.setProperty("--beat", 36000 / look.speed + "ms");
   }
 
   var theme =
+    Stili.themeOf(location.search) ||
     read(THEME) ||
     (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   applyTheme(theme);
@@ -46,6 +58,7 @@
       baseUrl: location.origin + location.pathname,
       hash: location.hash,
       isDark: theme === "dark",
+      style: style && Stili.forElm(style),
       history: parse(read(HISTORY)),
     },
   });

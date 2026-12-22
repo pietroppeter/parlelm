@@ -1,14 +1,7 @@
-/* The layout is in Elm (see src/View.elm): here are only the font, the animations
-   and what elm-ui cannot express. */
+/* The layout is in Elm (see src/View.elm): here is only what elm-ui cannot express.
+   The animations of the tiles are in animations.css, the fonts of the styles in fonts.css. */
 
-@font-face {
-  font-family: "Bricolage Grotesque";
-  src: url("fonts/bricolage-grotesque.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-}
-
-/* Same values as in src/Theme.elm */
+/* Same values as in src/Theme.elm. When the address has another style, ports.js sets them. */
 :root {
   color-scheme: light;
   --background: #fffbe8;
@@ -29,6 +22,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--ink);
+  font-synthesis: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -52,57 +46,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* A letter has been typed */
-.pop {
-  animation: pop 110ms ease-out;
+/* The shape of a tile or key: a box for the border, and one for the inside */
+.shape {
+  position: absolute;
+  inset: 0;
 }
 
-@keyframes pop {
-  from {
-    transform: scale(0.86);
-  }
-}
-
-/* A tile turns around: it keeps the look of a typed letter for the first half */
-.flip {
-  animation:
-    flip 360ms ease-in-out backwards,
-    face-down 180ms step-end backwards;
-}
-
-@keyframes flip {
-  50% {
-    transform: scaleY(0);
-  }
-}
-
-@keyframes face-down {
-  from,
-  to {
-    background-color: var(--typed);
-    border-color: var(--typed-line);
-    border-radius: 20%;
-    color: var(--ink);
-  }
-}
-
-/* The word has been refused */
-.shake-a {
-  animation: shake-a 380ms;
-}
-
-.shake-b {
-  animation: shake-b 380ms;
-}
-
-@keyframes shake-a {
-  20%, 60% { transform: translateX(-7px); }
-  40%, 80% { transform: translateX(7px); }
-}
-
-@keyframes shake-b {
-  20%, 60% { transform: translateX(-7px); }
-  40%, 80% { transform: translateX(7px); }
+.to-play:hover .fill {
+  background-color: var(--typed) !important;
 }
 
 .rise {
@@ -117,10 +68,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pop,
-  .flip,
-  .shake-a,
-  .shake-b,
   .rise {
     animation: none;
   }

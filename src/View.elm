@@ -11,7 +11,7 @@ import Game exposing (Mode(..), Outcome(..))
 import History
 import Html exposing (Html)
 import Html.Attributes
-import Theme exposing (Theme)
+import Theme exposing (Look, Theme)
 import Types exposing (Dialog(..), Model, Msg(..))
 import View.Dialog
 import View.Icon as Icon
@@ -30,18 +30,21 @@ challengeInputId =
 
 
 
--- How long it takes to flip a row of tiles, in milliseconds.
--- One flip takes 360ms: see .flip in static/style.css
+-- How long it takes to reveal a row of tiles, in milliseconds: one tile takes 360ms and
+-- the next one starts after 170ms, see static/animations.css
 
 
-flipDelay : Int
-flipDelay =
-    170
+revealDuration : Model -> Float
+revealDuration model =
+    let
+        look =
+            model.style.light.look
+    in
+    if look.reveal == "nessuna" then
+        0
 
-
-revealDuration : Float
-revealDuration =
-    toFloat (flipDelay * (Game.wordLength - 1) + 400)
+    else
+        toFloat (170 * (Game.wordLength - 1) + 400) * 100 / toFloat (max 1 look.speed)
 
 
 view : Model -> Html Msg
@@ -49,13 +52,13 @@ view model =
     let
         theme =
             if model.isDark then
-                Theme.dark
+                model.style.dark
 
             else
-                Theme.light
+                model.style.light
 
         sizes =
-            measure model
+            measure theme.look model
     in
     layoutWith
         { options =
@@ -63,14 +66,21 @@ view model =
                 { borderColor = Nothing, backgroundColor = Nothing, shadow = Nothing }
             ]
         }
-        [ width fill
-        , height fill
-        , Background.color theme.background
-        , Font.color theme.ink
-        , Font.size 17
-        , Font.family [ Font.typeface "Bricolage Grotesque", Font.sansSerif ]
-        , inFront (viewToast theme model)
-        , inFront
+        ([ width fill
+         , height fill
+         , Background.color theme.background
+         , Font.color theme.ink
+         , Font.size 17
+         , Font.family
+            [ Font.typeface theme.look.font
+            , if theme.look.isSerif then
+                Font.serif
+
+              else
+                Font.sansSerif
+            ]
+         , inFront (viewToast theme model)
+         , inFront
             (case model.dialog of
                 Just dialog ->
                     View.Dialog.view theme model dialog
@@ -78,7 +88,9 @@ view model =
                 Nothing ->
                     none
             )
-        ]
+         ]
+            ++ List.map htmlAttribute (Ui.texture theme.pageImage theme.look.pageImageSize)
+        )
         (column
             [ width (fill |> maximum 520)
             , height (px model.height)
@@ -121,6 +133,10 @@ type alias Sizes =
     }
 
 
+
+-- Between the keys: the one between the tiles is in the style
+
+
 gap : Int
 gap =
     6
@@ -136,8 +152,8 @@ subtitleHeight =
     32
 
 
-measure : Model -> Sizes
-measure model =
+measure : Look -> Model -> Sizes
+measure look model =
     let
         available =
             min 520 model.width - 16
@@ -149,7 +165,7 @@ measure model =
             model.height - headerHeight - subtitleHeight - (3 * keyHeight + 2 * gap + 16) - 24
     in
     { tile =
-        min ((available - 16 - 4 * gap) // 5) ((boardHeight - 5 * gap) // 6)
+        min ((available - 16 - 4 * look.gap) // 5) ((boardHeight - 5 * look.gap) // 6)
             |> clamp 30 68
     , keyWidth = (available - 9 * gap) // 10
     , keyHeight = keyHeight
@@ -175,7 +191,7 @@ viewHeader theme model =
                 )
     in
     row [ width fill, height (px headerHeight), paddingEach { left = 16, right = 8, top = 0, bottom = 0 } ]
-        [ row [ Region.heading 1, Font.size 28, Font.extraBold, Font.letterSpacing -0.8 ]
+        [ row [ Region.heading 1, Font.size 28, Ui.titleWeight theme, Font.letterSpacing -0.8 ]
             [ text "parl"
             , el [ Font.color theme.accent ] (text "elm")
             ]
@@ -257,7 +273,7 @@ viewGrid theme sizes model =
             )
                 |> padRight Game.maxGuesses (List.repeat Game.wordLength Empty)
     in
-    column [ centerX, centerY, spacing gap ]
+    column [ centerX, centerY, spacing theme.look.gap ]
         (List.indexedMap (viewRow theme sizes model (List.length played)) rows)
 
 
@@ -278,64 +294,105 @@ viewRow theme sizes model playedCount index tiles =
                 []
 
             else if modBy 2 model.toastId == 0 then
-                [ class "shake-a" ]
+                [ class ("refuse-" ++ theme.look.refuse ++ "-a") ]
 
             else
-                [ class "shake-b" ]
+                [ class ("refuse-" ++ theme.look.refuse ++ "-b") ]
 
         isRevealing =
             model.revealing && index == playedCount - 1
+
+        isWinner =
+            not model.revealing && List.all isExact tiles
+
+        motion =
+            if isRevealing then
+                Revealing
+
+            else if isWinner then
+                Celebrating
+
+            else
+                Still
     in
-    row (spacing gap :: shake)
-        (List.indexedMap (viewTile theme sizes.tile isRevealing) tiles)
+    row (spacing theme.look.gap :: shake)
+        (List.indexedMap (viewTile theme sizes.tile motion) tiles)
 
 
-viewTile : Theme -> Int -> Bool -> Int -> Tile -> Element Msg
-viewTile theme side isRevealing column tile =
+type Motion
+    = Still
+    | Revealing
+    | Celebrating
+
+
+isExact : Tile -> Bool
+isExact tile =
+    case tile of
+        Matched (Exact _) ->
+            True
+
+        _ ->
+            False
+
+
+viewTile : Theme -> Int -> Motion -> Int -> Tile -> Element Msg
+viewTile theme side motion column tile =
     let
+        size =
+            { width = side, height = side }
+
         base =
             [ width (px side)
             , height (px side)
-            , Border.width 2
-            , Font.size (side * 54 // 100)
-            , Font.bold
+            , Font.size (side * theme.look.letter // 100)
+            , Ui.letterWeight theme
             ]
 
-        letter char =
-            el [ centerX, centerY ] (text (String.fromChar char))
+        letter kind char =
+            Ui.glyph theme size kind (text (Ui.letterCase theme (String.fromChar char)))
+
+        inColumn =
+            class ("col-" ++ String.fromInt column)
     in
     case tile of
         Empty ->
-            el (base ++ [ Border.color theme.line, Border.rounded (side // 5) ]) none
+            el (base ++ Ui.block theme size Ui.Empty) none
 
         Typed char ->
-            el
-                (base
-                    ++ [ Border.color theme.typedLine
-                       , Background.color theme.typed
-                       , Border.rounded (side // 5)
-                       , class "pop"
-                       ]
-                )
-                (letter char)
+            el (base ++ class ("typing-" ++ theme.look.typing) :: Ui.block theme size Ui.Typed)
+                (letter Ui.Typed char)
 
         Matched matched ->
+            let
+                kind =
+                    Ui.Solved matched
+            in
             el
                 (base
-                    ++ Ui.blockAttr theme side matched
+                    ++ Ui.block theme size kind
                     ++ [ role "img"
                        , Ui.label (String.fromChar (charOf matched) ++ ", " ++ Ui.status matched)
                        ]
-                    ++ (if isRevealing then
-                            [ class "flip"
-                            , style "animation-delay" (String.fromInt (column * flipDelay) ++ "ms")
-                            ]
+                    ++ (case motion of
+                            Revealing ->
+                                [ class ("reveal-" ++ theme.look.reveal)
+                                , inColumn
 
-                        else
-                            []
+                                -- The letter as it was typed, until the animation takes it away
+                                , inFront
+                                    (el (base ++ class "face" :: Ui.block theme size Ui.Typed)
+                                        (letter Ui.Typed (charOf matched))
+                                    )
+                                ]
+
+                            Celebrating ->
+                                [ class ("win-" ++ theme.look.win), inColumn ]
+
+                            Still ->
+                                []
                        )
                 )
-                (letter (charOf matched))
+                (letter kind (charOf matched))
 
 
 charOf : MatchedChar -> Char
@@ -381,7 +438,7 @@ viewResult theme model result =
             Game.solution model.mode
     in
     column [ centerX, spacing 14, class "rise", Region.announce ]
-        [ paragraph [ Font.center, Font.size 26, Font.bold ]
+        [ paragraph [ Font.center, Font.size 26, Ui.letterWeight theme ]
             [ text
                 (case result of
                     Won n ->
@@ -485,21 +542,25 @@ viewKey theme sizes known key =
         wide =
             sizes.keyWidth + (sizes.keyWidth + gap) // 2
 
-        make keyWidth msg name attrs content =
+        make keyWidth msg name kind content =
+            let
+                size =
+                    { width = keyWidth, height = sizes.keyHeight }
+            in
             el
                 ([ width (px keyWidth)
                  , height (px sizes.keyHeight)
-                 , Font.size 19
-                 , Font.semiBold
+                 , Font.size (min 21 (19 * theme.look.letter // 54))
+                 , Ui.keyWeight theme
                  , pointer
                  , role "button"
                  , Ui.label name
                  , class "key"
                  , Ev.onClick msg
                  ]
-                    ++ attrs
+                    ++ Ui.block theme size kind
                 )
-                (el [ centerX, centerY ] content)
+                (Ui.glyph theme size kind content)
     in
     case key of
         Letter char ->
@@ -518,25 +579,31 @@ viewKey theme sizes known key =
             make sizes.keyWidth
                 (KeyPressed char)
                 name
-                (Ui.blockAttr theme (min sizes.keyWidth sizes.keyHeight) matched)
-                (text (String.fromChar char))
+                (Ui.Solved matched)
+                (text (Ui.letterCase theme (String.fromChar char)))
 
         EnterKey ->
             make wide
                 Confirm
                 "Invio"
-                [ Background.color theme.accent
-                , Font.color theme.accentInk
-                , Border.rounded 9
-                , Font.size (clamp 12 14 (wide // 4))
-                ]
-                (text "INVIO")
+                Ui.Action
+                (el
+                    [ Font.size
+                        (if theme.look.isWide then
+                            9
+
+                         else
+                            clamp 12 14 (wide // 4)
+                        )
+                    ]
+                    (text (Ui.letterCase theme "INVIO"))
+                )
 
         BackspaceKey ->
             make wide
                 Backspace
                 "Cancella"
-                [ Background.color theme.key, Border.rounded 9 ]
+                (Ui.Solved (Unknown ' '))
                 Icon.backspace
 
 
@@ -561,7 +628,7 @@ viewToast theme model =
                     , Font.semiBold
                     , Font.size 16
                     , paddingXY 18 12
-                    , Border.rounded 22
+                    , Border.rounded (min 22 theme.look.round)
                     , class "rise"
                     ]
                     (text toast.text)

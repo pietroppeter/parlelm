@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gli stili di Parlelm</title>
+    <meta name="description" content="Scegli, mescola e cambia lo stile di Parlelm, poi gioca con il tuo." />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../fonts.css" />
+    <link rel="stylesheet" href="../animations.css" />
+    <link rel="stylesheet" href="editor.css" />
+  </head>
+  <body>
+    <div id="app">
+      <section id="stage" aria-label="Anteprima del gioco">
+        <div id="bar">
+          <a id="play" href="../">Gioca così</a>
+          <select id="screen" aria-label="Schermata">
+            <option value="gioco">Partita</option>
+            <option value="vinta">Vittoria</option>
+            <option value="calendario">Calendario</option>
+            <option value="aiuto">Regole</option>
+            <option value="statistiche">Statistiche</option>
+          </select>
+          <button id="mode" aria-pressed="false">Tema scuro</button>
+          <span class="two">
+            <button id="undo" aria-label="Annulla" title="Annulla">↶</button>
+            <button id="redo" aria-label="Ripeti" title="Ripeti">↷</button>
+          </span>
+          <button id="zoom" aria-pressed="false">Ingrandisci</button>
+        </div>
+        <div id="fit"><div id="phone"></div></div>
+      </section>
+      <section id="panel">
+        <header>
+          <h1>Gli stili di Parlelm</h1>
+          <div id="tabs" role="tablist"></div>
+        </header>
+        <div id="body" role="tabpanel"></div>
+      </section>
+    </div>
+    <div id="say" role="status" hidden></div>
+    <noscript>Per scegliere uno stile serve JavaScript.</noscript>
+    <script src="../styles.js"></script>
+    <script src="editor.js"></script>
+  </body>
+</html>

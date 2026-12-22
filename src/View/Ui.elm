@@ -1,20 +1,25 @@
 module View.Ui exposing
-    ( Shape(..)
-    , blockAttr
+    ( Block(..)
+    , block
     , button
+    , glyph
     , iconButton
+    , keyWeight
     , label
+    , letterCase
+    , letterWeight
     , primaryButton
     , secondaryButton
-    , shapeOf
     , status
+    , texture
+    , titleWeight
     )
 
 {-| The building blocks shared by the board, the keyboard and the dialogs.
 
 Every match has its own shape as well as its own color, so that the game can also be
-played without telling the colors apart: a disc is exact, a leaf is present, a square
-is missing.
+played without telling the colors apart. In the default style a disc is exact, a leaf is
+present, a square is missing.
 
 -}
 
@@ -24,83 +29,252 @@ import Element.Border as Border
 import Element.Font as Font
 import Element.Input as Input
 import Element.Region as Region
+import Html
 import Html.Attributes
 import Html.Events
 import Json.Decode as Decode
-import Theme exposing (Theme)
+import Theme exposing (Look, Shape, Theme)
 import Types exposing (Msg(..))
 import Word exposing (MatchedChar(..))
 
 
-type Shape
-    = Disc
-    | Leaf
-    | Square
-    | Soft
+type Block
+    = Solved MatchedChar
+    | Typed
+    | Empty
+    | Action
 
 
-shapeOf : MatchedChar -> Shape
-shapeOf matched =
-    case matched of
-        Exact _ ->
-            Disc
-
-        Present _ ->
-            Leaf
-
-        Missing _ ->
-            Square
-
-        Unknown _ ->
-            Soft
-
-
-{-| Colors and corners of a block with the given match and side length.
+{-| The shape and the colors of a block: a tile, a key or a sample of them.
+The size is needed because the corners depend on the shorter side.
 -}
-blockAttr : Theme -> Int -> MatchedChar -> List (Attribute msg)
-blockAttr theme side matched =
+block : Theme -> { width : Int, height : Int } -> Block -> List (Attribute msg)
+block theme size kind =
     let
-        colors background ink =
-            [ Background.color background
-            , Border.color background
-            , Font.color ink
-            ]
+        look =
+            theme.look
+
+        shape =
+            shapeOf look kind
+
+        paint =
+            paintOf theme kind
+
+        side =
+            toFloat (min size.width size.height)
+
+        -- On small blocks the borders and the texture are smaller too
+        ratio =
+            side / 66
+
+        isKey =
+            case kind of
+                Solved _ ->
+                    size.width /= size.height
+
+                Action ->
+                    True
+
+                _ ->
+                    False
+
+        borderWidth =
+            if paint.border == 0 then
+                0
+
+            else if isKey then
+                max 1 (toFloat paint.border * 0.6)
+
+            else
+                max 1 (toFloat paint.border * min 1 (ratio + 0.15))
+
+        textureRatio =
+            clamp 0.45 1 (ratio * 1.2)
+
+        outer =
+            outline shape side
+                ++ (if borderWidth > 0 then
+                        [ Html.Attributes.style "background-color" (css paint.line) ]
+
+                    else
+                        []
+                   )
+
+        inner =
+            outline shape (side - 2 * borderWidth)
+                ++ [ Html.Attributes.style "inset" (pixels borderWidth)
+                   , Html.Attributes.style "background-color" (css paint.fill)
+                   ]
+                ++ texture paint.image
+                    (Tuple.mapBoth ((*) textureRatio) ((*) textureRatio) look.tileImageSize)
     in
-    corners side (shapeOf matched)
-        :: (case matched of
-                Exact _ ->
-                    colors theme.exact theme.exactInk
-
-                Present _ ->
-                    colors theme.present theme.presentInk
-
-                Missing _ ->
-                    colors theme.missing theme.missingInk
-
-                Unknown _ ->
-                    colors theme.key theme.ink
-           )
+    [ Font.color paint.ink
+    , behindContent
+        (html
+            (Html.div (Html.Attributes.class "shape" :: outer)
+                [ Html.div (Html.Attributes.class "shape fill" :: inner) [] ]
+            )
+        )
+    ]
 
 
-corners : Int -> Shape -> Attribute msg
-corners side shape =
-    case shape of
-        Disc ->
-            Border.rounded (side // 2)
+type alias Paint =
+    { fill : Color
+    , ink : Color
+    , line : Color
+    , border : Int
+    , image : String
+    }
 
-        Leaf ->
-            Border.roundEach
-                { topLeft = side // 2
-                , topRight = side // 10
-                , bottomRight = side // 2
-                , bottomLeft = side // 10
-                }
 
-        Square ->
-            Border.rounded (side // 10)
+paintOf : Theme -> Block -> Paint
+paintOf theme kind =
+    let
+        solved fill ink image =
+            Paint fill ink theme.edge theme.look.outline image
+    in
+    case kind of
+        Solved (Exact _) ->
+            solved theme.exact theme.exactInk theme.exactImage
 
-        Soft ->
-            Border.rounded (side // 5)
+        Solved (Present _) ->
+            solved theme.present theme.presentInk theme.presentImage
+
+        Solved (Missing _) ->
+            solved theme.missing theme.missingInk theme.missingImage
+
+        Solved (Unknown _) ->
+            solved theme.key theme.ink ""
+
+        Action ->
+            solved theme.accent theme.accentInk ""
+
+        Typed ->
+            Paint theme.typed theme.ink theme.typedLine theme.look.border ""
+
+        Empty ->
+            Paint theme.background theme.ink theme.line theme.look.border ""
+
+
+shapeOf : Look -> Block -> Shape
+shapeOf look kind =
+    case kind of
+        Solved (Exact _) ->
+            look.exact
+
+        Solved (Present _) ->
+            look.present
+
+        Solved (Missing _) ->
+            look.missing
+
+        Solved (Unknown _) ->
+            look.key
+
+        Action ->
+            look.key
+
+        Typed ->
+            look.typed
+
+        Empty ->
+            look.typed
+
+
+outline : Shape -> Float -> List (Html.Attribute msg)
+outline shape side =
+    if shape.polygon /= "" then
+        [ Html.Attributes.style "clip-path" shape.polygon ]
+
+    else
+        [ Html.Attributes.style "border-radius"
+            (String.join " " (List.map (\corner -> pixels (corner * side)) shape.corners))
+        ]
+
+
+texture : String -> ( Float, Float ) -> List (Html.Attribute msg)
+texture image ( w, h ) =
+    if image == "" then
+        []
+
+    else
+        [ Html.Attributes.style "background-image" image
+        , Html.Attributes.style "background-size" (pixels w ++ " " ++ pixels h)
+        ]
+
+
+pixels : Float -> String
+pixels n =
+    String.fromFloat n ++ "px"
+
+
+css : Color -> String
+css color =
+    let
+        { red, green, blue, alpha } =
+            toRgb color
+
+        channel n =
+            String.fromInt (round (n * 255))
+    in
+    "rgba(" ++ String.join "," [ channel red, channel green, channel blue, String.fromFloat alpha ] ++ ")"
+
+
+{-| A letter, or a number, moved to where its block has room for it.
+-}
+glyph : Theme -> { width : Int, height : Int } -> Block -> Element msg -> Element msg
+glyph theme size kind content =
+    let
+        shape =
+            shapeOf theme.look kind
+    in
+    el
+        [ centerX
+        , centerY
+        , scale shape.scale
+        , moveRight (shape.dx * toFloat size.width)
+        , moveDown (shape.dy * toFloat size.height)
+        ]
+        content
+
+
+{-| How a letter is written on tiles and keys.
+-}
+letterCase : Theme -> String -> String
+letterCase theme =
+    if theme.look.isLower then
+        String.toLower
+
+    else
+        identity
+
+
+
+-- FONT WEIGHTS: fonts with only one weight are never made bolder
+
+
+letterWeight : Theme -> Attribute msg
+letterWeight theme =
+    fontWeight theme.look.weight
+
+
+titleWeight : Theme -> Attribute msg
+titleWeight theme =
+    if theme.look.weight < 600 then
+        fontWeight theme.look.weight
+
+    else
+        fontWeight (min 900 (theme.look.weight + 100))
+
+
+keyWeight : Theme -> Attribute msg
+keyWeight theme =
+    fontWeight (max 400 (theme.look.weight - 100))
+
+
+fontWeight : Int -> Attribute msg
+fontWeight weight =
+    htmlAttribute (Html.Attributes.style "font-weight" (String.fromInt weight))
 
 
 {-| The spoken description of a match.
@@ -161,7 +335,7 @@ primaryButton theme config =
     button
         [ height (px 48)
         , paddingXY 24 0
-        , Border.rounded 24
+        , Border.rounded theme.look.round
         , Background.color theme.accent
         , Font.color theme.accentInk
         , Font.semiBold
@@ -181,7 +355,7 @@ secondaryButton theme config =
     button
         [ height (px 48)
         , paddingXY 22 0
-        , Border.rounded 24
+        , Border.rounded theme.look.round
         , Border.width 2
         , Border.color theme.typedLine
         , Font.semiBold
