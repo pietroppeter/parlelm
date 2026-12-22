@@ -175,6 +175,13 @@
   40%, 80% { transform: scale(0.96); }
 }
 
+.win-campana { animation-name: win-campana; transform-origin: 50% 0; }
+@keyframes win-campana {
+  15%, 55% { transform: rotate(16deg); }
+  35%, 75% { transform: rotate(-13deg); }
+  90% { transform: rotate(4deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [class*="typing-"], [class*="reveal-"], [class*="reveal-"] .face, [class*="refuse-"], [class*="win-"] { animation: none; }
 }

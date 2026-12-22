@@ -27,7 +27,7 @@ In the end it is actually very simple to just setup elm with the installer.
 
 The page at `/stile/` is an editor, with a guide in Italian for whoever is not into this kind of things. The style is all in the address, and the game reads it from there:
 
-- `?stile=hokusai` is a ready-made style: `munari`, `sottsass`, `carle`, `lionni`, `bruna`, `matisse`, `hokusai`, `kusama`, `tanaka`, `iwasaki`, or `oggi` for the default one
+- `?stile=hokusai` is a ready-made style: `munari`, `sottsass`, `carle`, `lionni`, `bruna`, `matisse`, `hokusai`, `kusama`, `tanaka`, `iwasaki`, `natale`, `capodanno`, `pasqua`, `ferragosto`, `halloween`, or `oggi` for the default one
 - `colori`, `forme`, `carattere`, `trame` and `animazioni` take one part from another style: `?stile=munari&colori=hokusai&animazioni=carle`
 - `tema=chiaro` or `tema=scuro` chooses the theme
 - `chiaro.exact=0a7d5c` and `scuro.exact=0a7d5c` change one color, with the names of `src/Theme.elm`
