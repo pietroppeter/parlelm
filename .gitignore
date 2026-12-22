@@ -4,3 +4,5 @@ elm-stuff
 repl-temp-*
 # output of elm make
 static/main.js
+# node packages
+node_modules

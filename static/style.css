@@ -1,0 +1,127 @@
+/* The layout is in Elm (see src/View.elm): here are only the font, the animations
+   and what elm-ui cannot express. */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* Same values as in src/Theme.elm */
+:root {
+  color-scheme: light;
+  --background: #fffbe8;
+  --ink: #2b1829;
+  --typed: #ffd6f9;
+  --typed-line: #ff8eec;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #1d121e;
+  --ink: #fff3de;
+  --typed: #4a2d49;
+  --typed-line: #ffaff3;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--typed-line);
+  outline-offset: 2px;
+}
+
+.key {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 80ms;
+}
+
+.key:active {
+  transform: scale(0.93);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A letter has been typed */
+.pop {
+  animation: pop 110ms ease-out;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.86);
+  }
+}
+
+/* A tile turns around: it keeps the look of a typed letter for the first half */
+.flip {
+  animation:
+    flip 360ms ease-in-out backwards,
+    face-down 180ms step-end backwards;
+}
+
+@keyframes flip {
+  50% {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes face-down {
+  from,
+  to {
+    background-color: var(--typed);
+    border-color: var(--typed-line);
+    border-radius: 20%;
+    color: var(--ink);
+  }
+}
+
+/* The word has been refused */
+.shake-a {
+  animation: shake-a 380ms;
+}
+
+.shake-b {
+  animation: shake-b 380ms;
+}
+
+@keyframes shake-a {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+@keyframes shake-b {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+.rise {
+  animation: rise 220ms ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .flip,
+  .shake-a,
+  .shake-b,
+  .rise {
+    animation: none;
+  }
+}

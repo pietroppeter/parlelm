@@ -1,0 +1,389 @@
+module View.Dialog exposing (challengeInputId, closeButtonId, view)
+
+import Calendar
+import Element exposing (..)
+import Element.Background as Background
+import Element.Border as Border
+import Element.Events as Ev
+import Element.Font as Font
+import Element.Input as Input
+import Element.Region as Region
+import Game exposing (Mode(..), Outcome(..))
+import History
+import Html
+import Html.Attributes
+import Html.Events
+import Json.Decode as Decode
+import Theme exposing (Theme)
+import Types exposing (Dialog(..), Model, Msg(..))
+import Validate exposing (isParola)
+import View.Icon as Icon
+import View.Ui as Ui
+import Word exposing (MatchedChar(..))
+
+
+closeButtonId : String
+closeButtonId =
+    "close-dialog"
+
+
+challengeInputId : String
+challengeInputId =
+    "challenge-word"
+
+
+view : Theme -> Model -> Dialog -> Element Msg
+view theme model dialog =
+    let
+        ( title, content ) =
+            case dialog of
+                Help ->
+                    ( "Come si gioca", viewHelp theme )
+
+                Archive month ->
+                    ( "Partite passate", viewArchive theme model month )
+
+                Statistics ->
+                    ( "Statistiche", viewStatistics theme model )
+
+                NewChallenge word ->
+                    ( "Sfida un amico", viewChallenge theme word )
+    in
+    el
+        [ width fill
+        , height fill
+        , scrollbarY
+        , paddingXY 12 24
+        , behindContent
+            (el
+                [ width fill
+                , height fill
+                , Background.color theme.backdrop
+                , Ev.onClick CloseDialog
+                ]
+                none
+            )
+        ]
+        (column
+            [ width (fill |> maximum 420)
+            , centerX
+            , centerY
+            , padding 24
+            , spacing 20
+            , Background.color theme.surface
+            , Border.rounded 28
+            , attribute "role" "dialog"
+            , attribute "aria-modal" "true"
+            , Ui.label title
+            , htmlAttribute (Html.Attributes.class "rise")
+            ]
+            [ row [ width fill ]
+                [ el [ Region.heading 2, Font.size 24, Font.bold ] (text title)
+                , el [ alignRight, moveRight 8 ] <|
+                    Ui.button
+                        [ width (px 40)
+                        , height (px 40)
+                        , Border.rounded 20
+                        , mouseOver [ Background.color theme.typed ]
+                        , Ui.label "Chiudi"
+                        , htmlAttribute (Html.Attributes.id closeButtonId)
+                        ]
+                        { onPress = Just CloseDialog
+                        , label = el [ centerX, centerY ] Icon.close
+                        }
+                ]
+            , content
+            ]
+        )
+
+
+attribute : String -> String -> Attribute msg
+attribute name value =
+    htmlAttribute (Html.Attributes.attribute name value)
+
+
+prose : List (Attribute msg) -> String -> Element msg
+prose attrs content =
+    paragraph (spacing 6 :: attrs) [ text content ]
+
+
+
+-- HELP
+
+
+viewHelp : Theme -> Element Msg
+viewHelp theme =
+    let
+        example matched char meaning =
+            row [ spacing 14, width fill ]
+                [ el
+                    ([ width (px 48), height (px 48), Font.size 26, Font.bold ]
+                        ++ Ui.blockAttr theme 48 matched
+                    )
+                    (el [ centerX, centerY ] (text (String.fromChar char)))
+                , prose [ width fill ] meaning
+                ]
+    in
+    column [ spacing 18, width fill ]
+        [ prose [] "Indovina la parola del giorno: cinque lettere, sei tentativi. Dopo ogni tentativo la forma e il colore delle caselle ti dicono quanto ci sei vicino."
+        , column [ spacing 10, width fill ]
+            [ example (Exact 'P') 'P' "La lettera c’è ed è al posto giusto."
+            , example (Present 'A') 'A' "La lettera c’è, ma in un altro posto."
+            , example (Missing 'R') 'R' "La lettera non c’è."
+            ]
+        , prose [ Font.color theme.muted, Font.size 16 ]
+            "La parola cambia a mezzanotte, ora solare italiana, ed è la stessa per tutti."
+        , el [ centerX ] <|
+            Ui.primaryButton theme { onPress = Just CloseDialog, label = "Gioca" }
+        ]
+
+
+
+-- ARCHIVE
+
+
+viewArchive : Theme -> Model -> Calendar.Month -> Element Msg
+viewArchive theme model month =
+    let
+        today =
+            Calendar.today model.now
+
+        arrow isEnabled name target icon =
+            if isEnabled then
+                Ui.iconButton theme name (Open (Archive target)) icon
+
+            else
+                el [ width (px 40), height (px 40) ] none
+
+        weekday name =
+            el [ width fill, Font.center, Font.size 14, Font.color theme.muted ] (text name)
+    in
+    column [ spacing 14, width fill ]
+        [ row [ width fill ]
+            [ arrow (month /= Calendar.monthOfDay 0) "Mese precedente" (Calendar.previousMonth month) Icon.left
+            , el [ centerX, Font.semiBold, Region.announce ] (text (Calendar.monthLabel month))
+            , arrow (month /= Calendar.monthOfDay today) "Mese successivo" (Calendar.nextMonth month) Icon.right
+            ]
+        , row [ width fill ] (List.map weekday [ "L", "M", "M", "G", "V", "S", "D" ])
+        , column [ width fill, spacing 6 ]
+            (List.map
+                (\week -> row [ width fill ] (List.map (viewDay theme model today) week))
+                (Calendar.monthWeeks month)
+            )
+        , wrappedRow [ centerX, spacing 16, Font.size 15, Font.color theme.muted ]
+            [ legend theme (Exact ' ') "vinta"
+            , legend theme (Missing ' ') "persa"
+            , legend theme (Present ' ') "in corso"
+            ]
+        ]
+
+
+legend : Theme -> MatchedChar -> String -> Element Msg
+legend theme matched name =
+    row [ spacing 6 ]
+        [ el ([ width (px 16), height (px 16) ] ++ Ui.blockAttr theme 16 matched) none
+        , text name
+        ]
+
+
+viewDay : Theme -> Model -> Int -> Maybe Int -> Element Msg
+viewDay theme model today cell =
+    let
+        side =
+            40
+
+        frame content =
+            el [ width fill ] (el [ centerX, width (px side), height (px side) ] content)
+
+        number day =
+            el [ centerX, centerY ] (text (String.fromInt (Calendar.dayNumber day)))
+    in
+    case cell of
+        Nothing ->
+            frame none
+
+        Just day ->
+            if day < 0 || day > today then
+                frame (el [ centerX, centerY, Font.size 16, Font.color theme.muted, alpha 0.5 ] (number day))
+
+            else
+                let
+                    ( look, result ) =
+                        case History.outcomeOfDay day model.history of
+                            Just (Won _) ->
+                                ( Ui.blockAttr theme side (Exact ' '), "vinta" )
+
+                            Just Lost ->
+                                ( Ui.blockAttr theme side (Missing ' '), "persa" )
+
+                            Just Playing ->
+                                ( Ui.blockAttr theme side (Present ' '), "in corso" )
+
+                            Nothing ->
+                                ( [ Border.color theme.line
+                                  , Border.rounded 10
+                                  , mouseOver [ Background.color theme.typed ]
+                                  ]
+                                , "da giocare"
+                                )
+                in
+                frame <|
+                    Ui.button
+                        ([ width (px side)
+                         , height (px side)
+                         , Border.width 2
+                         , Font.size 16
+                         , if Daily day == model.mode then
+                            Font.extraBold
+
+                           else
+                            Font.medium
+                         , Ui.label (Calendar.dayLabel day ++ ", " ++ result)
+                         ]
+                            ++ look
+                        )
+                        { onPress = Just (Play (Daily day)), label = number day }
+
+
+
+-- STATISTICS
+
+
+viewStatistics : Theme -> Model -> Element Msg
+viewStatistics theme model =
+    let
+        stats =
+            History.stats { today = Calendar.today model.now } model.history
+
+        percentage =
+            if stats.played == 0 then
+                0
+
+            else
+                round (100 * toFloat stats.won / toFloat stats.played)
+
+        figure value name =
+            column [ width fill, spacing 6 ]
+                [ el [ centerX, Font.size 30, Font.bold ] (text value)
+                , el [ centerX, Font.size 14, Font.color theme.muted ] (text name)
+                ]
+
+        longest =
+            List.map Tuple.second stats.distribution
+                |> List.maximum
+                |> Maybe.withDefault 0
+                |> max 1
+    in
+    column [ spacing 22, width fill ]
+        [ row [ width fill ]
+            [ figure (String.fromInt stats.played) "giocate"
+            , figure (String.fromInt percentage ++ "%") "vinte"
+            , figure (String.fromInt stats.streak) "di fila"
+            , figure (String.fromInt stats.bestStreak) "record"
+            ]
+        , column [ spacing 10, width fill ]
+            [ el [ Region.heading 3, Font.semiBold ] (text "Tentativi per vincere")
+            , column [ spacing 4, width fill ] (List.map (viewBar theme longest) stats.distribution)
+            ]
+        , prose [ Font.size 15, Font.color theme.muted ]
+            "Contano le parole giocate nel loro giorno, non quelle recuperate dopo."
+        ]
+
+
+viewBar : Theme -> Int -> ( Int, Int ) -> Element Msg
+viewBar theme longest ( guesses, count ) =
+    row [ width fill, spacing 10, Font.size 16 ]
+        [ el [ width (px 12) ] (text (String.fromInt guesses))
+        , row [ width fill, spacing 8 ]
+            [ if count == 0 then
+                none
+
+              else
+                el
+                    [ width (fillPortion (count * 100))
+                    , height (px 20)
+                    , Background.color theme.exact
+                    , Border.roundEach { topLeft = 0, bottomLeft = 0, topRight = 4, bottomRight = 4 }
+                    ]
+                    none
+            , el [ width (px 28), Font.color theme.muted ] (text (String.fromInt count))
+            , if count == longest then
+                none
+
+              else
+                el [ width (fillPortion ((longest - count) * 100)) ] none
+            ]
+        ]
+
+
+
+-- CHALLENGE
+
+
+viewChallenge : Theme -> String -> Element Msg
+viewChallenge theme word =
+    let
+        isComplete =
+            String.length word == Game.wordLength
+
+        isValid =
+            isComplete && isParola word
+    in
+    column [ spacing 18, width fill ]
+        [ prose [] "Scegli tu la parola da indovinare e manda il link a chi vuoi."
+        , Input.text
+            [ htmlAttribute (Html.Attributes.id challengeInputId)
+            , attribute "autocomplete" "off"
+            , attribute "autocapitalize" "characters"
+            , attribute "spellcheck" "false"
+            , htmlAttribute (onEnter (ShareChallenge word))
+            , Background.color theme.background
+            , Border.color theme.typedLine
+            , Border.width 2
+            , Border.rounded 14
+            , Font.size 28
+            , Font.bold
+            , Font.center
+            , Font.letterSpacing 6
+            ]
+            { onChange = ChallengeTyped
+            , text = word
+            , placeholder = Nothing
+            , label = Input.labelAbove [ Font.size 16, Font.semiBold ] (text "La tua parola")
+            }
+        , prose [ Font.size 16, Font.color theme.muted, Region.announce ]
+            (if isValid then
+                "Ottima scelta: nel link la parola non si legge."
+
+             else if isComplete then
+                word ++ " non è nel dizionario, provane un’altra."
+
+             else
+                "Cinque lettere, senza accenti."
+            )
+        , el [ centerX ] <|
+            Ui.primaryButton theme
+                { onPress =
+                    if isValid then
+                        Just (ShareChallenge word)
+
+                    else
+                        Nothing
+                , label = "Condividi la sfida"
+                }
+        ]
+
+
+onEnter : msg -> Html.Attribute msg
+onEnter msg =
+    Html.Events.on "keydown"
+        (Decode.field "key" Decode.string
+            |> Decode.andThen
+                (\key ->
+                    if key == "Enter" then
+                        Decode.succeed msg
+
+                    else
+                        Decode.fail "Not Enter"
+                )
+        )

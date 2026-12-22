@@ -1,38 +1,32 @@
-module Validate exposing (daysSinceStart, getSecretWord, isParola)
+module Validate exposing (isParola, secretWord)
 
-import Array
-import Debug
-import Parole exposing (inizio, parole, segrete)
-import Time
-import Time.Extra exposing (Interval(..), diff)
+import Array exposing (Array)
+import Parole exposing (parole, segrete)
+import Set exposing (Set)
 
 
-daysSinceStart timestamp =
-    diff Day Time.utc inizio timestamp
-
-
+secrets : Array String
 secrets =
     Array.fromList segrete
 
 
-getSecretWord : Time.Posix -> String
-getSecretWord timestamp =
-    let
-        days =
-            daysSinceStart timestamp
+dictionary : Set String
+dictionary =
+    Set.fromList parole
 
-        idx =
-            modBy (Array.length secrets) days
-    in
-    String.toUpper <|
-        Maybe.withDefault "OSSAP" <|
-            Array.get idx secrets
+
+
+-- The secret word of a given day (days are counted from Parole.inizio).
+-- Once the list is over, it starts again from the beginning.
+
+
+secretWord : Int -> String
+secretWord day =
+    Array.get (modBy (Array.length secrets) day) secrets
+        |> Maybe.withDefault "ossap"
+        |> String.toUpper
 
 
 isParola : String -> Bool
 isParola w =
-    List.any ((==) (String.toLower w)) parole
-
-
-
--- Secret word
+    Set.member (String.toLower w) dictionary

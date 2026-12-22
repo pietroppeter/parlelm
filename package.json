@@ -1,0 +1,14 @@
+{
+  "name": "parlelm",
+  "private": true,
+  "scripts": {
+    "build": "elm make src/Main.elm --optimize --output=static/main.js",
+    "test": "elm-test",
+    "format": "elm-format --yes src tests"
+  },
+  "devDependencies": {
+    "elm": "0.19.1-6",
+    "elm-format": "0.8.8",
+    "elm-test": "0.19.1-revision12"
+  }
+}
