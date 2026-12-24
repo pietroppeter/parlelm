@@ -34,35 +34,31 @@ challengeInputId =
 
 view : Theme -> Model -> Dialog -> Element Msg
 view theme model dialog =
-    let
-        ( title, content ) =
-            case dialog of
-                Help ->
-                    ( "Come si gioca", viewHelp theme )
+    case dialog of
+        Help ->
+            viewWindow theme "Come si gioca" (viewHelp theme)
 
-                Archive month ->
-                    ( "Partite passate", viewArchive theme model month )
+        Archive month ->
+            viewWindow theme "Partite passate" (viewArchive theme model month)
 
-                Statistics ->
-                    ( "Statistiche", viewStatistics theme model )
+        Statistics ->
+            viewWindow theme "Statistiche" (viewStatistics theme model)
 
-                NewChallenge word ->
-                    ( "Sfida un amico", viewChallenge theme word )
-    in
+        NewChallenge word ->
+            viewWindow theme "Sfida un amico" (viewChallenge theme word)
+
+        Appearance ->
+            viewAppearance theme model
+
+
+viewWindow : Theme -> String -> Element Msg -> Element Msg
+viewWindow theme title content =
     el
         [ width fill
         , height fill
         , scrollbarY
         , paddingXY 12 24
-        , behindContent
-            (el
-                [ width fill
-                , height fill
-                , Background.color theme.backdrop
-                , Ev.onClick CloseDialog
-                ]
-                none
-            )
+        , behindContent (viewBackdrop [ Background.color theme.backdrop ])
         ]
         (column
             [ width (fill |> maximum 420)
@@ -95,6 +91,98 @@ view theme model dialog =
             , content
             ]
         )
+
+
+viewBackdrop : List (Attribute Msg) -> Element Msg
+viewBackdrop attrs =
+    el (width fill :: height fill :: Ev.onClick CloseDialog :: attrs) none
+
+
+{-| A menu below its button, at the right of the header.
+-}
+viewAppearance : Theme -> Model -> Element Msg
+viewAppearance theme model =
+    let
+        item =
+            [ width fill
+            , height (px 48)
+            , paddingXY 16 0
+            , mouseOver [ Background.color theme.typed ]
+            ]
+
+        content icon name isChosen =
+            row [ width fill, centerY, spacing 12 ]
+                [ el [] icon
+                , text name
+                , if isChosen then
+                    el [ alignRight, Font.color theme.accent ] Icon.check
+
+                  else
+                    none
+                ]
+
+        themeItem attrs icon name isDark =
+            Ui.button
+                (attribute "aria-pressed"
+                    (if isDark == model.isDark then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                    :: attrs
+                    ++ item
+                )
+                { onPress = Just (SetTheme { isDark = isDark })
+                , label = content icon name (isDark == model.isDark)
+                }
+    in
+    el [ width fill, height fill, behindContent (viewBackdrop []) ]
+        (el
+            [ width (fill |> maximum 520), centerX, paddingEach { top = 54, right = 8, bottom = 0, left = 8 } ]
+            (column
+                [ width (px 232)
+                , alignRight
+                , paddingXY 0 8
+                , Background.color theme.surface
+                , Border.rounded (theme.look.round * 2 // 3)
+                , Border.width 2
+                , Border.color theme.line
+                , clip
+                , attribute "role" "dialog"
+                , attribute "aria-modal" "true"
+                , Ui.label "Aspetto"
+                , htmlAttribute (Html.Attributes.class "rise")
+                ]
+                [ themeItem [ htmlAttribute (Html.Attributes.id closeButtonId) ] Icon.sun "Chiaro" False
+                , themeItem [] Icon.moon "Scuro" True
+                , el [ width fill, height (px 2), Background.color theme.line ] none
+                , link item
+                    { url = styleUrl model
+                    , label = content Icon.palette "Scegli uno stile" False
+                    }
+                ]
+            )
+        )
+
+
+{-| The style editor, open on the style of the game.
+-}
+styleUrl : Model -> String
+styleUrl model =
+    "stile/?"
+        ++ (if model.styleQuery == "" then
+                ""
+
+            else
+                model.styleQuery ++ "&"
+           )
+        ++ (if model.isDark then
+                "tema=scuro"
+
+            else
+                "tema=chiaro"
+           )
 
 
 attribute : String -> String -> Attribute msg

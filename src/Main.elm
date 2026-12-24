@@ -37,6 +37,7 @@ type alias Flags =
     , hash : String
     , isDark : Bool
     , style : Decode.Value
+    , styleQuery : String
     , history : Decode.Value
     }
 
@@ -58,6 +59,7 @@ init flags =
             , baseUrl = flags.baseUrl
             , isDark = flags.isDark
             , style = Theme.fromFlags flags.style
+            , styleQuery = flags.styleQuery
             , sharing = Sharing.fromFlags flags.style
             , history = history
             , mode = Daily (Calendar.today now)
@@ -146,14 +148,14 @@ update msg model =
         CloseDialog ->
             closeDialog model
 
-        ToggleTheme ->
-            ( { model | isDark = not model.isDark }
+        SetTheme { isDark } ->
+            ( { model | isDark = isDark, dialog = Nothing }
             , Ports.saveTheme
-                (if model.isDark then
-                    "light"
+                (if isDark then
+                    "dark"
 
                  else
-                    "dark"
+                    "light"
                 )
             )
 

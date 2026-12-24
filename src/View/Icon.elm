@@ -2,10 +2,12 @@ module View.Icon exposing
     ( backspace
     , calendar
     , chart
+    , check
     , close
     , help
     , left
     , moon
+    , palette
     , right
     , send
     , sun
@@ -69,6 +71,19 @@ sun =
 moon : Element msg
 moon =
     icon [ line "M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z" ]
+
+
+palette : Element msg
+palette =
+    icon
+        [ line "M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2.2-1.1 1.8-2.3c-.5-1.5.4-2.7 2-2.7h2c1.6 0 2.7-1.3 2.7-3c0-5-3.8-9-8.5-9z"
+        , line "M7.6 12.5v.01M9.6 8.2v.01M14.4 8.2v.01"
+        ]
+
+
+check : Element msg
+check =
+    icon [ line "M5 12.5l4.5 4.5L19 7.5" ]
 
 
 close : Element msg

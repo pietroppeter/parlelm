@@ -15,7 +15,7 @@ What it does:
 - custom games: choose a word and send the link to a friend
 - share the result of a game
 - styles to choose, mix and change at [parle.it/stile](https://parle.it/stile/)
-- light and dark theme, on screen and physical keyboard
+- light and dark theme (the palette button has the themes and the link to the styles), on screen and physical keyboard
 
 Started at [![Open Source Saturday](https://img.shields.io/badge/%E2%9D%A4%EF%B8%8F-open%20source%20saturday-F64060.svg)](https://www.meetup.com/it-IT/Open-Source-Saturday-Milano/)
 Shared project by @pietroppeter (beginner in Elm and functional languages) and @akiross (code ninja that wants to put more Elm in production).

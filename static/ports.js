@@ -63,6 +63,7 @@
       hash: location.hash,
       isDark: theme === "dark",
       style: style && Stili.forElm(style),
+      styleQuery: style ? Stili.toQuery(style) : "",
       history: parse(read(HISTORY)),
     },
   });
