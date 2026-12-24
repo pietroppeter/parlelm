@@ -89,9 +89,14 @@
     app.ports.hashChanged.send(location.hash);
   });
 
+  // Players of Parle reported that Firefox for Android shares an empty message when
+  // there is only text: https://github.com/pietroppeter/wordle-it/issues/22
+  var isFirefoxOnAndroid =
+    /Android/.test(navigator.userAgent) && /Firefox/.test(navigator.userAgent);
+
   // Phones have a share sheet, elsewhere the text is copied
   app.ports.share.subscribe(function (text) {
-    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    if (navigator.share && !isFirefoxOnAndroid && matchMedia("(pointer: coarse)").matches) {
       navigator.share({ text: text }).then(
         function () {
           app.ports.shared.send("shared");

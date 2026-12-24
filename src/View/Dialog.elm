@@ -1,4 +1,4 @@
-module View.Dialog exposing (challengeInputId, closeButtonId, view)
+module View.Dialog exposing (challengeInputId, closeButtonId, importLinkId, view)
 
 import Calendar
 import Element exposing (..)
@@ -32,6 +32,11 @@ challengeInputId =
     "challenge-word"
 
 
+importLinkId : String
+importLinkId =
+    "parle-statistics"
+
+
 view : Theme -> Model -> Dialog -> Element Msg
 view theme model dialog =
     case dialog of
@@ -43,6 +48,9 @@ view theme model dialog =
 
         Statistics ->
             viewWindow theme "Statistiche" (viewStatistics theme model)
+
+        ImportStatistics pasted ->
+            viewWindow theme "Statistiche di Parle" (viewImport theme model pasted)
 
         NewChallenge word ->
             viewWindow theme "Sfida un amico" (viewChallenge theme word)
@@ -375,7 +383,103 @@ viewStatistics theme model =
             , column [ spacing 4, width fill ] (List.map (viewBar theme longest) stats.distribution)
             ]
         , prose [ Font.size 15, Font.color theme.muted ]
-            "Contano le parole giocate nel loro giorno, non quelle recuperate dopo."
+            ("Contano le parole giocate nel loro giorno, non quelle recuperate dopo."
+                ++ (if model.history.imported == Nothing then
+                        ""
+
+                    else
+                        " Ci sono anche le partite portate da Parle."
+                   )
+            )
+        , el [ centerX ] <|
+            Ui.secondaryButton theme
+                { onPress = Just (Open (ImportStatistics ""))
+                , label =
+                    if model.history.imported == Nothing then
+                        "Porta le statistiche da Parle"
+
+                    else
+                        "Porta di nuovo da Parle"
+                }
+        ]
+
+
+{-| Parle is on another site, whose storage cannot be read from here: the statistics
+have to be copied from there and pasted here.
+-}
+viewImport : Theme -> Model -> String -> Element Msg
+viewImport theme model pasted =
+    let
+        found =
+            History.importedFrom { today = Calendar.today model.now } pasted
+
+        isAgain =
+            model.history.imported /= Nothing
+    in
+    column [ spacing 18, width fill ]
+        [ prose [] "Giocavi a Parle, la versione precedente? Puoi portare qui le partite, la serie e il record."
+        , column [ spacing 10, width fill ]
+            [ paragraph [ spacing 6 ]
+                [ text "1. Apri le "
+                , newTabLink
+                    [ Font.semiBold
+                    , Font.underline
+                    , htmlAttribute (Html.Attributes.id importLinkId)
+                    ]
+                    { url = "https://pietroppeter.github.io/wordle-it/stats/"
+                    , label = text "statistiche di Parle"
+                    }
+                , text " nel browser in cui giocavi."
+                ]
+            , prose [] "2. Premi “Copy stats”."
+            , prose [] "3. Torna qui e incolla."
+            ]
+        , Input.text
+            [ attribute "autocomplete" "off"
+            , attribute "autocapitalize" "none"
+            , attribute "spellcheck" "false"
+            , Background.color theme.background
+            , Border.color theme.typedLine
+            , Border.width 2
+            , Border.rounded (theme.look.round * 7 // 12)
+            , Font.size 16
+            ]
+            { onChange = StatisticsPasted
+            , text = pasted
+            , placeholder = Nothing
+            , label = Input.labelAbove [ Font.size 16, Font.semiBold ] (text "Incolla qui")
+            }
+        , prose [ Font.size 16, Font.color theme.muted, Region.announce ]
+            (case found of
+                Just imported ->
+                    let
+                        won =
+                            List.sum imported.distribution
+                    in
+                    String.join ", "
+                        [ "Partite giocate: " ++ String.fromInt (won + imported.lost)
+                        , "vinte: " ++ String.fromInt won
+                        , "di fila: " ++ String.fromInt imported.streak
+                        , "record: " ++ String.fromInt imported.bestStreak
+                        ]
+                        ++ "."
+
+                Nothing ->
+                    if String.trim pasted == "" then
+                        if isAgain then
+                            "Prenderanno il posto di quelle che avevi già portato."
+
+                        else
+                            "Si sommano alle partite che hai giocato qui."
+
+                    else
+                        "Non riconosco queste statistiche: copiale di nuovo dalla pagina di Parle."
+            )
+        , el [ centerX ] <|
+            Ui.primaryButton theme
+                { onPress = Maybe.map Import found
+                , label = "Porta qui"
+                }
         ]
 
 

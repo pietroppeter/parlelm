@@ -183,6 +183,21 @@ update msg model =
                 Cmd.none
             )
 
+        StatisticsPasted text ->
+            ( { model | dialog = Just (ImportStatistics text) }, Cmd.none )
+
+        Import imported ->
+            let
+                history =
+                    History.import_ imported model.history
+
+                ( withStatistics, focusCmd ) =
+                    openDialog Statistics { model | history = history }
+            in
+            ( withStatistics
+            , Cmd.batch [ Ports.saveHistory (History.encode history), focusCmd ]
+            )
+
         ShareResult ->
             ( model
             , Ports.share
@@ -294,6 +309,9 @@ openDialog dialog model =
         (case dialog of
             NewChallenge _ ->
                 View.challengeInputId
+
+            ImportStatistics _ ->
+                View.importLinkId
 
             _ ->
                 View.closeButtonId

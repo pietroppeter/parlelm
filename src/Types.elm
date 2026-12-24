@@ -46,6 +46,7 @@ type Dialog
     = Help
     | Archive Calendar.Month
     | Statistics
+    | ImportStatistics String
     | NewChallenge String
     | Appearance
 
@@ -66,6 +67,8 @@ type Msg
     | SetTheme { isDark : Bool }
     | ChallengeTyped String
     | ShareChallenge String
+    | StatisticsPasted String
+    | Import History.Imported
     | ShareResult
     | Shared String
     | ToastExpired Int

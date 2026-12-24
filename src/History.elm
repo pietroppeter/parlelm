@@ -1,17 +1,21 @@
 module History exposing
     ( History
+    , Imported
     , Stats
     , addGuess
     , decoder
     , empty
     , encode
     , guesses
+    , import_
+    , importedFrom
     , outcomeOfDay
     , stats
     )
 
 {-| Every game played on this device. Only the guesses are stored: everything else
-(colors, results, statistics) is computed from them.
+(colors, results, statistics) is computed from them. The only exception are the
+statistics brought from Parle (wordle-it), which does not keep its past games.
 -}
 
 import Dict exposing (Dict)
@@ -23,13 +27,15 @@ import Json.Encode as Encode
 type alias History =
     { daily : Dict Int DailyGame
     , custom : Dict String (List String)
+    , imported : Maybe Imported
     , helpSeen : Bool
     }
 
 
 
--- `live` is True as long as the game is played on its own day: games recovered
--- later from the archive do not count for the statistics.
+-- `live` is True when the game was started on its own day, and went on until the day
+-- after at most, as it happens around midnight. Games recovered later from the
+-- archive do not count for the statistics.
 
 
 type alias DailyGame =
@@ -38,9 +44,20 @@ type alias DailyGame =
     }
 
 
+{-| The statistics of Parle, and the day they were brought here.
+-}
+type alias Imported =
+    { day : Int
+    , lost : Int
+    , streak : Int
+    , bestStreak : Int
+    , distribution : List Int
+    }
+
+
 empty : History
 empty =
-    { daily = Dict.empty, custom = Dict.empty, helpSeen = False }
+    { daily = Dict.empty, custom = Dict.empty, imported = Nothing, helpSeen = False }
 
 
 guesses : Mode -> History -> List String
@@ -65,15 +82,18 @@ addGuess { today } mode guess history =
     case mode of
         Daily day ->
             let
-                wasLive =
-                    Dict.get day history.daily
-                        |> Maybe.map .live
-                        |> Maybe.withDefault True
+                live =
+                    case Dict.get day history.daily of
+                        Just game ->
+                            game.live && today <= day + 1
+
+                        Nothing ->
+                            day == today
             in
             { history
                 | daily =
                     Dict.insert day
-                        { guesses = updated, live = wasLive && day == today }
+                        { guesses = updated, live = live }
                         history.daily
             }
 
@@ -111,6 +131,23 @@ stats { today } history =
         wins =
             Dict.filter (\_ result -> result /= Lost) results
 
+        old =
+            history.imported
+                |> Maybe.withDefault (Imported 0 0 0 0 [])
+
+        -- We do not know the day of the last game on Parle. The old streak is taken
+        -- to go on in the first game played here, if it is not later than the day
+        -- after the import.
+        oldRun =
+            { last =
+                Dict.keys results
+                    |> List.head
+                    |> Maybe.map (\first -> min old.day (first - 1))
+                    |> Maybe.withDefault old.day
+            , length = old.streak
+            , best = old.bestStreak
+            }
+
         -- Fold over the won days in order, counting the consecutive ones
         step day _ run =
             let
@@ -124,7 +161,7 @@ stats { today } history =
             { last = day, length = length, best = max run.best length }
 
         streaks =
-            Dict.foldl step { last = -1, length = 0, best = 0 } wins
+            Dict.foldl step oldRun wins
 
         -- Today's word can still be won, so it does not break the streak yet
         isAlive =
@@ -132,8 +169,8 @@ stats { today } history =
                 == today
                 || (streaks.last == today - 1 && Dict.get today results /= Just Lost)
     in
-    { played = Dict.size results
-    , won = Dict.size wins
+    { played = Dict.size results + old.lost + List.sum old.distribution
+    , won = Dict.size wins + List.sum old.distribution
     , streak =
         if isAlive then
             streaks.length
@@ -142,10 +179,104 @@ stats { today } history =
             0
     , bestStreak = streaks.best
     , distribution =
-        List.range 1 Game.maxGuesses
-            |> List.map
-                (\n -> ( n, List.length (List.filter ((==) (Won n)) (Dict.values wins)) ))
+        List.map2
+            (\n before ->
+                ( n, before + List.length (List.filter ((==) (Won n)) (Dict.values wins)) )
+            )
+            (List.range 1 Game.maxGuesses)
+            (old.distribution ++ List.repeat Game.maxGuesses 0)
     }
+
+
+
+-- STATISTICS OF PARLE
+
+
+{-| Reads what is copied by <https://pietroppeter.github.io/wordle-it/stats/>, such as
+`{"currentStreak":2,"maxStreak":5,"guesses":{"1":0,"2":3,...,"fail":1},...}`,
+also when there is other text around it.
+-}
+importedFrom : { today : Int } -> String -> Maybe Imported
+importedFrom { today } pasted =
+    let
+        json =
+            case ( String.indexes "{" pasted, List.reverse (String.indexes "}" pasted) ) of
+                ( start :: _, end :: _ ) ->
+                    String.slice start (end + 1) pasted
+
+                _ ->
+                    ""
+
+        count name =
+            Decode.oneOf
+                [ Decode.field name natural
+                , Decode.map (\_ -> 0) (missing name)
+                ]
+
+        parleDecoder =
+            Decode.map4 (Imported today)
+                (Decode.field "guesses" (count "fail"))
+                (Decode.field "currentStreak" natural)
+                (Decode.field "maxStreak" natural)
+                (Decode.field "guesses"
+                    (List.range 1 Game.maxGuesses
+                        |> List.map (String.fromInt >> count)
+                        |> List.foldr (Decode.map2 (::)) (Decode.succeed [])
+                    )
+                )
+
+        isPossible imported =
+            let
+                won =
+                    List.sum imported.distribution
+            in
+            (won + imported.lost > 0)
+                && (imported.streak <= imported.bestStreak)
+                && (imported.bestStreak <= won)
+    in
+    case Decode.decodeString parleDecoder json of
+        Ok imported ->
+            if isPossible imported then
+                Just imported
+
+            else
+                Nothing
+
+        Err _ ->
+            Nothing
+
+
+{-| Bringing the statistics again replaces the ones brought before.
+-}
+import_ : Imported -> History -> History
+import_ imported history =
+    { history | imported = Just imported }
+
+
+natural : Decoder Int
+natural =
+    Decode.int
+        |> Decode.andThen
+            (\n ->
+                if n >= 0 then
+                    Decode.succeed n
+
+                else
+                    Decode.fail "A negative number"
+            )
+
+
+missing : String -> Decoder ()
+missing name =
+    Decode.maybe (Decode.field name Decode.value)
+        |> Decode.andThen
+            (\found ->
+                if found == Nothing then
+                    Decode.succeed ()
+
+                else
+                    Decode.fail "Not a number"
+            )
 
 
 
@@ -159,8 +290,8 @@ encode history =
             Encode.list Encode.string
     in
     Encode.object
-        [ ( "daily"
-          , Encode.dict String.fromInt
+        ([ ( "daily"
+           , Encode.dict String.fromInt
                 (\game ->
                     Encode.object
                         [ ( "guesses", encodeGuesses game.guesses )
@@ -168,9 +299,28 @@ encode history =
                         ]
                 )
                 history.daily
-          )
-        , ( "custom", Encode.dict identity encodeGuesses history.custom )
-        , ( "helpSeen", Encode.bool history.helpSeen )
+           )
+         , ( "custom", Encode.dict identity encodeGuesses history.custom )
+         , ( "helpSeen", Encode.bool history.helpSeen )
+         ]
+            ++ (case history.imported of
+                    Just imported ->
+                        [ ( "imported", encodeImported imported ) ]
+
+                    Nothing ->
+                        []
+               )
+        )
+
+
+encodeImported : Imported -> Encode.Value
+encodeImported imported =
+    Encode.object
+        [ ( "day", Encode.int imported.day )
+        , ( "lost", Encode.int imported.lost )
+        , ( "streak", Encode.int imported.streak )
+        , ( "bestStreak", Encode.int imported.bestStreak )
+        , ( "distribution", Encode.list Encode.int imported.distribution )
         ]
 
 
@@ -190,7 +340,7 @@ decoder =
                     (\( day, game ) -> Maybe.map (\d -> ( d, game )) (String.toInt day))
                 >> Dict.fromList
     in
-    Decode.map3 History
+    Decode.map4 History
         (Decode.field "daily"
             (Decode.dict
                 (Decode.map2 DailyGame
@@ -201,4 +351,15 @@ decoder =
             )
         )
         (Decode.field "custom" (Decode.dict guessesDecoder))
+        (Decode.maybe (Decode.field "imported" importedDecoder))
         (Decode.field "helpSeen" Decode.bool)
+
+
+importedDecoder : Decoder Imported
+importedDecoder =
+    Decode.map5 Imported
+        (Decode.field "day" Decode.int)
+        (Decode.field "lost" Decode.int)
+        (Decode.field "streak" Decode.int)
+        (Decode.field "bestStreak" Decode.int)
+        (Decode.field "distribution" (Decode.list Decode.int))

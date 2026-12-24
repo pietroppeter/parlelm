@@ -111,6 +111,29 @@ suite =
                         |> History.stats { today = 9 }
                         |> .played
                         |> Expect.equal 0
+            , test "a game finished after midnight counts and keeps the streak" <|
+                \_ ->
+                    playedOn [ 1, 2 ]
+                        |> History.addGuess { today = 3 } (Daily 3) "ZUPPA"
+                        |> History.addGuess { today = 4 } (Daily 3) (Validate.secretWord 3)
+                        |> winOn 4
+                        |> History.stats { today = 4 }
+                        |> (\s -> ( s.played, s.streak ))
+                        |> Expect.equal ( 4, 4 )
+            , test "a game finished two days later does not count" <|
+                \_ ->
+                    History.empty
+                        |> History.addGuess { today = 3 } (Daily 3) "ZUPPA"
+                        |> History.addGuess { today = 5 } (Daily 3) (Validate.secretWord 3)
+                        |> History.stats { today = 5 }
+                        |> .played
+                        |> Expect.equal 0
+            , test "yesterday's word started today does not count" <|
+                \_ ->
+                    History.addGuess { today = 4 } (Daily 3) (Validate.secretWord 3) History.empty
+                        |> History.stats { today = 4 }
+                        |> .played
+                        |> Expect.equal 0
             , test "distribution" <|
                 \_ ->
                     History.addGuess { today = 1 } (Daily 1) "ZUPPA" History.empty
@@ -119,6 +142,76 @@ suite =
                         |> History.stats { today = 2 }
                         |> .distribution
                         |> Expect.equal [ ( 1, 1 ), ( 2, 1 ), ( 3, 0 ), ( 4, 0 ), ( 5, 0 ), ( 6, 0 ) ]
+            ]
+        , describe "statistics of Parle"
+            [ test "are added to the ones of the games played here" <|
+                \_ ->
+                    playedOn [ 10 ]
+                        |> import_ 10 parle
+                        |> History.stats { today = 10 }
+                        |> Expect.equal
+                            { played = 317
+                            , won = 307
+                            , streak = 5
+                            , bestStreak = 60
+                            , distribution = [ ( 1, 2 ), ( 2, 16 ), ( 3, 92 ), ( 4, 86 ), ( 5, 74 ), ( 6, 37 ) ]
+                            }
+            , test "the streak is alive on the day after, and then it is over" <|
+                \_ ->
+                    List.map (\today -> (History.stats { today = today } (import_ 10 parle History.empty)).streak)
+                        [ 10, 11, 12 ]
+                        |> Expect.equal [ 4, 4, 0 ]
+            , test "the streak goes on with the games of the next days" <|
+                \_ ->
+                    import_ 10 parle History.empty
+                        |> winOn 11
+                        |> winOn 12
+                        |> History.stats { today = 12 }
+                        |> .streak
+                        |> Expect.equal 6
+            , test "the streak does not go on after a skipped day" <|
+                \_ ->
+                    import_ 10 parle History.empty
+                        |> winOn 12
+                        |> History.stats { today = 12 }
+                        |> .streak
+                        |> Expect.equal 1
+            , test "bringing them again replaces them" <|
+                \_ ->
+                    import_ 10 parle History.empty
+                        |> import_ 11 parle
+                        |> History.stats { today = 11 }
+                        |> .played
+                        |> Expect.equal 316
+            , test "other text around them is ignored" <|
+                \_ ->
+                    History.importedFrom { today = 1 } ("Copied to clipboard: \"" ++ parle ++ "\"")
+                        |> Expect.notEqual Nothing
+            , test "what is not valid is refused" <|
+                \_ ->
+                    [ ""
+                    , "ciao"
+                    , "{}"
+                    , String.replace "\"1\":1" "\"1\":-1" parle
+                    , String.replace "\"maxStreak\":60" "\"maxStreak\":999" parle
+                    , String.replace "\"2\":16" "\"2\":\"16\"" parle
+                    ]
+                        |> List.filterMap (History.importedFrom { today = 1 })
+                        |> Expect.equal []
+            , test "survive being saved" <|
+                \_ ->
+                    let
+                        history =
+                            import_ 10 parle (playedOn [ 10 ])
+                    in
+                    History.encode history
+                        |> Decode.decodeValue History.decoder
+                        |> Expect.equal (Ok history)
+            , test "a history saved before they existed can still be read" <|
+                \_ ->
+                    Decode.decodeString History.decoder "{\"daily\":{},\"custom\":{},\"helpSeen\":true}"
+                        |> Result.map .imported
+                        |> Expect.equal (Ok Nothing)
             ]
         , test "the history survives being saved" <|
             \_ ->
@@ -131,6 +224,18 @@ suite =
                     |> Decode.decodeValue History.decoder
                     |> Expect.equal (Ok history)
         ]
+
+
+parle : String
+parle =
+    "{\"currentStreak\":4,\"maxStreak\":60,\"guesses\":{\"1\":1,\"2\":16,\"3\":92,\"4\":86,\"5\":74,\"6\":37,\"fail\":10},\"winPercentage\":97,\"gamesPlayed\":316,\"gamesWon\":306,\"averageGuesses\":4}"
+
+
+import_ : Int -> String -> History -> History
+import_ day text history =
+    History.importedFrom { today = day } text
+        |> Maybe.map (\imported -> History.import_ imported history)
+        |> Maybe.withDefault history
 
 
 playedOn : List Int -> History
