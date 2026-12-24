@@ -29,10 +29,14 @@ let guesses = ["CARTE", "SOGNI"], cur = "FIO", flipping = false, motion = "", ti
 const KEEP = "parlelm-editor", KEEPV = "parlelm-editor-versioni";
 const query = () => Stili.toQuery(S, dark);
 const title = () => { const ids = Object.values(src); return ids[0] && ids.every(i => i === ids[0]) ? byId(ids[0]).name : "Il mio stile"; };
+// Lo stile con cui si è arrivati qui dal gioco: "Torna al gioco" lo ritrova, anche ricaricando la pagina
+const arrived = Stili.fromQuery(location.search);
+const home = history.state?.home ?? (arrived ? "?" + Stili.toQuery(arrived) : "");
+$("#home").href = "../" + home;
 let urlT;
 const persist = () => { // l’indirizzo segue lo stile, così anche l’editor si può mandare a qualcuno
   clearTimeout(urlT);
-  urlT = setTimeout(() => { const q = query(); history.replaceState(null, "", "?" + q); try { localStorage.setItem(KEEP, q); } catch (e) {} }, 300);
+  urlT = setTimeout(() => { const q = query(); history.replaceState({ home }, "", "?" + q); try { localStorage.setItem(KEEP, q); } catch (e) {} }, 300);
 };
 const change = (fn, key = "") => { // modifiche ravvicinate dello stesso valore si annullano insieme
   const now = Date.now();
@@ -70,7 +74,7 @@ const tile = (st, ch, w, h, X, t, o = {}) => {
 const match = (g, s) => { const r = Array(5).fill("missing"), left = [...s]; [...g].forEach((c, i) => { if (s[i] === c) { r[i] = "exact"; left[i] = ""; } }); [...g].forEach((c, i) => { if (r[i] !== "exact") { const j = left.indexOf(c); if (j >= 0) { r[i] = "present"; left[j] = ""; } } }); return r; };
 const type = X => `font-family:'${X.look.font}',${FONTS[X.look.font]};font-weight:${X.look.weight};`;
 const mini = (X, t, w) => `<span class="mini" style="${type(X)}gap:${Math.min(6, X.look.gap) * .7}px">${[["CARTE"], ["FIORE"]].map(([g]) => `<span class="row" style="gap:${Math.min(6, X.look.gap) * .7}px">${match(g, "FIORE").map((m, i) => tile(m, g[i], w, w, X, t)).join("")}</span>`).join("")}</span>`;
-const ICON = { help: '<path d="M8.5 8.8a3.6 3.6 0 1 1 5.4 3.1c-1.3.8-1.9 1.5-1.9 2.9M12 19v.01"/>', cal: '<path d="M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7"/>', chart: '<path d="M6 20v-7M12 20V5M18 20v-10"/>', send: '<path d="M20.5 3.5L10 14M20.5 3.5L14 20.5L10 14L3.5 10z"/>', moon: '<path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M9 6h11v12H9L3.5 12zM12.5 9.8l4 4.4M16.5 9.8l-4 4.4"/>' };
+const ICON = { help: '<path d="M8.5 8.8a3.6 3.6 0 1 1 5.4 3.1c-1.3.8-1.9 1.5-1.9 2.9M12 19v.01"/>', cal: '<path d="M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7"/>', chart: '<path d="M6 20v-7M12 20V5M18 20v-10"/>', send: '<path d="M20.5 3.5L10 14M20.5 3.5L14 20.5L10 14L3.5 10z"/>', palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2.2-1.1 1.8-2.3c-.5-1.5.4-2.7 2-2.7h2c1.6 0 2.7-1.3 2.7-3c0-5-3.8-9-8.5-9zM7.6 12.5v.01M9.6 8.2v.01M14.4 8.2v.01"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M9 6h11v12H9L3.5 12zM12.5 9.8l4 4.4M16.5 9.8l-4 4.4"/>' };
 const ico = n => `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
 const game = () => {
@@ -88,7 +92,7 @@ const game = () => {
   const over = guesses.includes(SECRET) || guesses.length >= 6;
   const end = `<div class="end"><span style="font-size:26px">${won || guesses.includes(SECRET) ? "In tre, che colpo!".replace("tre", won ? "tre" : ["una","due","tre","quattro","cinque","sei"][guesses.length - 1]) : "Era " + SECRET}</span><span style="display:flex;gap:10px">${btn("Condividi", 1)}${won ? btn("Partite passate") : `<button data-again class="btn" style="color:inherit;font:inherit;font-size:17px;border-radius:${L.round}px;box-shadow:inset 0 0 0 2px ${t.typedLine}">Rigioca</button>`}</span><span style="font-size:16px;color:${t.muted}">Prossima parola tra 03:46:12</span></div>`;
   return `<div class="g" style="${type(S)}color:${t.ink};background-color:${t.background};${tex(L.bgTex, t.texture, L.bgAlpha, L.bgSize)}">
-  <div class="top"><span>parl<span style="color:${t.accent}">elm</span></span><span class="ic">${["help","cal","chart","send","moon"].map(n => `<span>${ico(n)}</span>`).join("")}</span></div>
+  <div class="top"><span>parl<span style="color:${t.accent}">elm</span></span><span class="ic">${["help","cal","chart","send","palette"].map(n => `<span>${ico(n)}</span>`).join("")}</span></div>
   <div class="sub" style="color:${t.muted}">Anteprima: la parola è FIORE</div>
   <div class="board" style="gap:${L.gap}px">${rows}</div>${won || over && !flipping ? end : kb}</div>${dialog(t, L, btn)}`;
 };
@@ -135,7 +139,7 @@ const PANEL = {
 <li><strong>Prova a giocare</strong><p>Nell’anteprima puoi scrivere: la parola è FIORE. Chiediti se leggi bene le lettere e se distingui a colpo d’occhio quella giusta, quella nel posto sbagliato e quella che non c’è.</p></li>
 <li><strong>Guardalo anche di sera</strong><p>Premi “Tema scuro”: ogni versione ne ha uno.</p></li>
 <li><strong>Cambia qualcosa, se ti va</strong><p>In <button class="lk" data-tab="mix">Mescola</button> prendi i colori da uno stile e le forme da un altro. Le altre schede servono per i dettagli. Se non ti piace, la freccia ↶ torna indietro.</p></li>
-<li><strong>Gioca</strong><p>Premi “Gioca così”: si apre il gioco vero, con la parola di oggi e il tuo tema.</p></li>
+<li><strong>Gioca</strong><p>Premi “Gioca così”: si apre il gioco vero, con la parola di oggi e il tuo tema. Per tornare qui premi la tavolozza in alto a destra nel gioco.</p></li>
 <li><strong>Tieni l’indirizzo</strong><p>Il tema è scritto nell’indirizzo della pagina. Salvala nei preferiti per ritrovarlo, o premi <button class="lk" data-copy>Copia il link</button> e mandalo a un amico. Se apri il gioco senza quell’indirizzo rivedi il tema di sempre, ma le tue partite ci sono tutte.</p></li>
 <li><strong>Scegli cosa mandi agli amici</strong><p>In <button class="lk" data-tab="condivisione">Condivisione</button> cambi le emoji del risultato e decidi se metterci il link.</p></li></ol>`,
   animazioni: () => `<p class="soft">Tocca un’animazione per vederla nell’anteprima.</p>${Object.entries(RADIO).map(([k, [l, all]]) => `<h2>${l}</h2>${opts(Object.keys(all), S.look[k], `data-anim="${k}" data-name`, x => all[x]).replaceAll('class="opt"', 'class="opt demo"')}`).join("")}<h2>Velocità</h2>${slider("speed", "Per cento", 50, 200)}<p class="soft">Chi ha chiesto al telefono o al computer di ridurre i movimenti non vede animazioni.</p>`,
@@ -253,7 +257,7 @@ document.addEventListener("keydown", e => {
 // ---- avvio
 let kept = null; try { kept = localStorage.getItem(KEEP); } catch (e) {}
 const asked = Stili.fromQuery(location.search) ? location.search : kept;
-S = Stili.fromQuery(asked || "") || S; src = Stili.sources(S); dark = Stili.themeOf(asked || "") === "dark";
+S = Stili.fromQuery(asked || "") || S; src = Stili.sources(S); dark = (Stili.themeOf(location.search) || Stili.themeOf(asked || "")) === "dark";
 const hash = () => { if (location.hash === "#guida") go("guida"); };
 draw(); body(); fit(); hash(); addEventListener("hashchange", hash);
 new ResizeObserver(fit).observe($("#fit"));

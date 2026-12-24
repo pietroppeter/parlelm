@@ -16,6 +16,9 @@ type alias Model =
     , baseUrl : String
     , isDark : Bool
     , style : Theme.Style
+
+    -- The style as it is written in the address, or an empty string
+    , styleQuery : String
     , sharing : Sharing
     , history : History
     , mode : Mode
@@ -44,6 +47,7 @@ type Dialog
     | Archive Calendar.Month
     | Statistics
     | NewChallenge String
+    | Appearance
 
 
 type Msg
@@ -59,7 +63,7 @@ type Msg
     | Play Mode
     | Open Dialog
     | CloseDialog
-    | ToggleTheme
+    | SetTheme { isDark : Bool }
     | ChallengeTyped String
     | ShareChallenge String
     | ShareResult

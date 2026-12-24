@@ -200,11 +200,7 @@ viewHeader theme model =
             , Ui.iconButton theme "Partite passate" (Open (Archive month)) Icon.calendar
             , Ui.iconButton theme "Statistiche" (Open Statistics) Icon.chart
             , Ui.iconButton theme "Sfida un amico" (Open (NewChallenge "")) Icon.send
-            , if model.isDark then
-                Ui.iconButton theme "Tema chiaro" ToggleTheme Icon.sun
-
-              else
-                Ui.iconButton theme "Tema scuro" ToggleTheme Icon.moon
+            , Ui.iconButton theme "Aspetto" (Open Appearance) Icon.palette
             ]
         ]
 
