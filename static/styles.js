@@ -18,7 +18,7 @@ const WIDE = ["Unbounded", "Dela Gothic One"]; // caratteri larghi: le parole in
 const look = (shapes, font, weight, o) => Object.assign({
   shapes: Object.fromEntries(["exact","present","missing","typed","key"].map((k, i) => [k, shapes.split(" ")[i]])),
   font, weight, letter: 54, lower: false, gap: 6, border: 2, outline: 0, round: 24,
-  bgTex: "nessuna", bgAlpha: 40, bgSize: 28, tileTex: "nessuna", tileAlpha: 25, tileSize: 14,
+  bgTex: "nessuna", bgAlpha: 40, bgSize: 28, bgMove: false, tileTex: "nessuna", tileAlpha: 25, tileSize: 14,
   reveal: "gira", typing: "pop", refuse: "scuoti", win: "nessuna", speed: 100, link: "si"
 }, o);
 
@@ -70,7 +70,7 @@ const STYLES = [
   { id: "natale", name: "Notte di Natale", who: "Le feste, con la neve", story: "Un abete per la lettera giusta, una stella per quella fuori posto e carbone per chi ha sbagliato.",
     light: pal("fdfaf3 ffffff 1f2a24 5d6a62 dccfbd b0152b ffffff fde6e3 d9485a 1a7040 ffffff f6c033 1f2a24 3d3735 ffffff f8d5d1 1f2a24 9cc6d6"),
     dark: pal("10231d 1b332b fdf8ec b3c7bc 3d5c50 f6c945 1f2a24 2b4a3e f6c945 1f8148 ffffff f6c033 1f2a24 4b4441 ffffff 8f1f30 fdf8ec 7fb0a6"),
-    look: look("abete stella sasso morbido morbido", "Baloo 2", 800, { emoji: "🎄⭐⚫", reveal: "volta", typing: "cade", refuse: "gelatina", win: "campana", speed: 90, letter: 58, round: 24, bgTex: "neve", bgAlpha: 45, bgSize: 110 }) },
+    look: look("abete stella sasso morbido morbido", "Baloo 2", 800, { emoji: "🎄⭐⚫", reveal: "volta", typing: "cade", refuse: "gelatina", win: "campana", speed: 90, letter: 58, round: 24, bgTex: "neve", bgAlpha: 45, bgSize: 110, bgMove: true }) },
   { id: "capodanno", name: "Fuochi di mezzanotte", who: "Capodanno, con i coriandoli", story: "La lettera giusta scoppia come un fuoco d’artificio, quella fuori posto è una bollicina.",
     light: pal("fffaf0 ffffff 1d2140 5f6180 e3d8c2 b81460 ffffff fff0c4 e0a91b c2185f ffffff f5c542 1d2140 2b3060 ffffff dfe1f5 1d2140 e0a91b"),
     dark: pal("0f1230 1b1f45 fff8e6 b9bbdc 3f457d f5c542 1d2140 343a70 f5c542 cf1f69 ffffff f5c542 1d2140 4a4f78 ffffff 3a4391 fff8e6 f5c542"),
@@ -142,6 +142,10 @@ const TEX = {
   velatura: ["Velatura", c => `radial-gradient(circle at 35% 25%,${c},transparent 70%)`]
 };
 
+// Come si muove lo sfondo, se è animato: classi "moto-" in animations.css. Le altre trame stanno ferme.
+const MOTION = { neve: "cade", coriandoli: "cade", seigaiha: "onda", pennellate: "onda", pois: "scorre", righe: "scorre", ghirigori: "scorre", ritagli: "scorre", macchie: "respira", velatura: "respira" };
+const motionOf = look => look.bgMove && has(MOTION, look.bgTex) ? MOTION[look.bgTex] : "";
+
 // ANIMAZIONI: ogni nome ha la sua classe in animations.css
 const REVEAL = { gira: "Gira", volta: "Volta pagina", salto: "Salto", timbro: "Timbro", sfuma: "Sfuma", sipario: "Sipario", marea: "Marea", taglio: "Taglio", morso: "Morso", nessuna: "Nessuna" };
 const TYPING = { pop: "Pop", molla: "Molla", cade: "Cade", sfuma: "Sfuma", nessuna: "Nessuna" };
@@ -151,7 +155,7 @@ const WIN = { onda: "Onda", salto: "Salto", giravolta: "Giravolta", battito: "Ba
 // ---- INDIRIZZO: ogni valore ha il suo parametro, i colori "chiaro.<nome>" e "scuro.<nome>"
 const PARTS = { // cosa si può prendere da uno stile e cosa da un altro
   colori: [], forme: ["shapes", "gap", "border", "outline", "round"],
-  carattere: ["font", "weight", "letter", "lower"], trame: ["bgTex", "bgAlpha", "bgSize", "tileTex", "tileAlpha", "tileSize"],
+  carattere: ["font", "weight", "letter", "lower"], trame: ["bgTex", "bgAlpha", "bgSize", "bgMove", "tileTex", "tileAlpha", "tileSize"],
   animazioni: ["reveal", "typing", "refuse", "win", "speed"], emoji: ["emoji"]
 };
 const NUMBERS = { // parametro, minimo, massimo
@@ -162,6 +166,7 @@ const NUMBERS = { // parametro, minimo, massimo
 };
 const CHOICES = { font: ["font", FONTS], bgTex: ["sfondo", TEX], tileTex: ["caselle", TEX], reveal: ["scopri", REVEAL], typing: ["scrivi", TYPING], refuse: ["rifiuta", REFUSE], win: ["vinci", WIN] };
 // Il link sotto il risultato condiviso: non fa parte di nessuno stile, quindi resta quando si cambia stile
+const FLAGS = { lower: "minuscole", bgMove: "sfondo.animato" }; // 1 o 0
 const LINK = { si: "Sì", stile: "Sì, con questo stile", no: "No" };
 const MODES = { chiaro: "light", scuro: "dark" };
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -182,7 +187,7 @@ const diff = (part, s, base) => {
   } else for (const k of PARTS[part]) {
     const a = s.look[k], b = base.look[k];
     if (k === "shapes") { for (const x in a) if (a[x] !== b[x]) out.push([`forma.${x}`, a[x]]); }
-    else if (a !== b) out.push(k === "lower" ? ["minuscole", a ? "1" : "0"] : k === "emoji" ? ["emoji", a] : [(CHOICES[k] || NUMBERS[k])[0], String(a)]);
+    else if (a !== b) out.push(has(FLAGS, k) ? [FLAGS[k], a ? "1" : "0"] : k === "emoji" ? ["emoji", a] : [(CHOICES[k] || NUMBERS[k])[0], String(a)]);
   }
   return out;
 };
@@ -231,7 +236,7 @@ const fromQuery = search => {
   const emoji = emojiOf(q.get("emoji") || ""), link = q.get("link");
   if (emoji) { s.look.emoji = emoji.join(""); found = true; }
   if (link && has(LINK, link)) { s.look.link = link; found = true; }
-  if (q.has("minuscole")) { s.look.lower = q.get("minuscole") === "1"; found = true; }
+  for (const k in FLAGS) { const v = q.get(FLAGS[k]); if (v === "1" || v === "0") { s.look[k] = v === "1"; found = true; } }
   return found ? { light: s.light, dark: s.dark, look: s.look } : null;
 };
 const themeOf = search => { const t = new URLSearchParams(search).get("tema"); return has(MODES, t || "") ? MODES[t] : null; };
@@ -256,14 +261,14 @@ const forElm = s => {
     sharing: { emoji: emojiOf(L.emoji), hasLink: L.link !== "no" },
     look: {
       font: L.font, isSerif: FONTS[L.font] === "serif", isWide: WIDE.includes(L.font), weight: L.weight, letter: L.letter, lower: L.lower,
-      gap: L.gap, border: L.border, outline: L.outline, round: L.round, pageSize: L.bgSize, pageRatio: ratio(L.bgTex), tileSize: L.tileSize, tileRatio: ratio(L.tileTex),
+      gap: L.gap, border: L.border, outline: L.outline, round: L.round, pageSize: L.bgSize, pageRatio: ratio(L.bgTex), pageMotion: motionOf(L), tileSize: L.tileSize, tileRatio: ratio(L.tileTex),
       reveal: L.reveal, typing: L.typing, refuse: L.refuse, win: L.win, speed: L.speed,
       shapes: Object.fromEntries(Object.entries(L.shapes).map(([k, x]) => [k, shape(x)]))
     }
   };
 };
 
-return { KEYS, FONTS, WIDE, SHAPES, TEX, REVEAL, TYPING, REFUSE, WIN, LINK, STYLES, PARTS, NUMBERS, byId, emojiOf, clone, sources, toQuery, fromQuery, themeOf, alpha, polygon, texture, ratio, forElm };
+return { KEYS, FONTS, WIDE, SHAPES, TEX, REVEAL, TYPING, REFUSE, WIN, MOTION, LINK, STYLES, PARTS, NUMBERS, byId, emojiOf, clone, motionOf, sources, toQuery, fromQuery, themeOf, alpha, polygon, texture, ratio, forElm };
 })();
 
 if (typeof module !== "undefined") module.exports = Stili;

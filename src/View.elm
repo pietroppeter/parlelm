@@ -89,7 +89,7 @@ view model =
                     none
             )
          ]
-            ++ List.map htmlAttribute (Ui.texture theme.pageImage theme.look.pageImageSize)
+            ++ Ui.pageTexture theme
         )
         (column
             [ width (fill |> maximum 520)

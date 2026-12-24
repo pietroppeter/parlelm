@@ -82,7 +82,8 @@ a{color:inherit}
 .t{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;border:0;color:inherit;font:inherit;line-height:1;font-synthesis:none}
 .t i{position:absolute;inset:0;display:block}.t b{position:relative;font-weight:inherit}
 .t .face{position:absolute;inset:0}
-.g{position:absolute;inset:0;display:flex;flex-direction:column}
+.g{position:absolute;inset:0;isolation:isolate;display:flex;flex-direction:column}
+.g>.moving{z-index:-1}
 .g .top{height:56px;display:flex;align-items:center;padding:0 8px 0 16px;font-size:27px;flex:none}
 .g .ic{margin-left:auto;display:flex}.g svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .g .ic span{width:38px;height:40px;display:grid;place-items:center}

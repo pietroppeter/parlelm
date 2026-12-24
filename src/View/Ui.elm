@@ -8,6 +8,7 @@ module View.Ui exposing
     , label
     , letterCase
     , letterWeight
+    , pageTexture
     , primaryButton
     , secondaryButton
     , status
@@ -200,6 +201,35 @@ texture image ( w, h ) =
     else
         [ Html.Attributes.style "background-image" image
         , Html.Attributes.style "background-size" (pixels w ++ " " ++ pixels h)
+        ]
+
+
+{-| The background of the page. When it moves, it is on layers of its own, so that the
+browser does not have to draw the page again at every step.
+-}
+pageTexture : Theme -> List (Attribute msg)
+pageTexture theme =
+    let
+        ( w, h ) =
+            theme.look.pageImageSize
+
+        -- Html.Attributes.style cannot set custom properties
+        variables =
+            Html.Attributes.attribute "style"
+                ("--image:" ++ theme.pageImage ++ ";--w:" ++ String.fromFloat w ++ ";--h:" ++ String.fromFloat h)
+    in
+    if theme.pageImage == "" || theme.look.pageMotion == "" then
+        List.map htmlAttribute (texture theme.pageImage theme.look.pageImageSize)
+
+    else
+        [ behindContent
+            (html
+                (Html.div [ Html.Attributes.class ("moving moto-" ++ theme.look.pageMotion), variables ]
+                    [ Html.div [] [ Html.div [] [] ]
+                    , Html.div [] [ Html.div [] [] ]
+                    ]
+                )
+            )
         ]
 
 

@@ -67,6 +67,9 @@ type alias Look =
     -- Corners of the buttons
     , round : Int
     , pageImageSize : ( Float, Float )
+
+    -- How the background moves, or an empty string: a name in static/animations.css
+    , pageMotion : String
     , tileImageSize : ( Float, Float )
     , exact : Shape
     , present : Shape
@@ -124,6 +127,7 @@ defaultLook =
     , outline = 0
     , round = 24
     , pageImageSize = ( 28, 28 )
+    , pageMotion = ""
     , tileImageSize = ( 14, 14 )
     , exact = corners 0.5 0.5 0.5 0.5
     , present = corners 0.5 0.1 0.5 0.1
@@ -298,6 +302,7 @@ lookDecoder =
         |> with (int "outline")
         |> with (int "round")
         |> with (size "pageSize" "pageRatio")
+        |> with (string "pageMotion")
         |> with (size "tileSize" "tileRatio")
         |> with (shape "exact")
         |> with (shape "present")

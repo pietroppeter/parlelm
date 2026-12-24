@@ -182,6 +182,70 @@
   90% { transform: rotate(4deg); }
 }
 
+/* The background, when it moves: two layers, the second one only for what falls.
+   Each has a box that sways and, inside, the pattern, which moves by exactly one tile
+   (--w and --h, in pixels), so that it starts again without a jump. */
+.moving {
+  --pace: calc(var(--beat) / 7);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.moving div {
+  position: absolute;
+  inset: calc(var(--h) * -1px) calc(var(--w) * -1px);
+}
+
+.moving div div {
+  background-image: var(--image);
+  background-size: calc(var(--w) * 1px) calc(var(--h) * 1px);
+  animation: linear infinite;
+  animation-delay: var(--since, 0ms);
+}
+
+.moving > div + div { display: none; }
+
+.moto-cade div div { animation-name: moto-cade; animation-duration: calc(var(--pace) * var(--h)); }
+@keyframes moto-cade { to { transform: translateY(calc(var(--h) * 1px)); } }
+
+.moto-cade > div { animation: moto-ondeggia calc(var(--beat) * 14) ease-in-out var(--since, 0ms) infinite alternate; }
+@keyframes moto-ondeggia {
+  from { transform: translateX(calc(var(--w) * -0.12px)); }
+  to { transform: translateX(calc(var(--w) * 0.12px)); }
+}
+
+/* Farther away: smaller, paler and slower */
+.moto-cade > div + div {
+  display: block;
+  opacity: 0.6;
+  animation-duration: calc(var(--beat) * 19);
+  animation-direction: alternate-reverse;
+}
+.moto-cade > div + div div {
+  background-size: calc(var(--w) * 0.5px) calc(var(--h) * 0.5px);
+  animation-duration: calc(var(--pace) * var(--h) * 1.7);
+}
+
+.moto-onda div div { animation-name: moto-onda; animation-duration: calc(var(--pace) * var(--w) * 2.5); }
+@keyframes moto-onda {
+  25% { transform: translate(calc(var(--w) * 0.25px), calc(var(--h) * 0.08px)); }
+  50% { transform: translate(calc(var(--w) * 0.5px), 0); }
+  75% { transform: translate(calc(var(--w) * 0.75px), calc(var(--h) * 0.08px)); }
+  to { transform: translate(calc(var(--w) * 1px), 0); }
+}
+
+.moto-scorre div div { animation-name: moto-scorre; animation-duration: calc(var(--pace) * var(--h) * 2.5); }
+@keyframes moto-scorre { to { transform: translate(calc(var(--w) * 1px), calc(var(--h) * 1px)); } }
+
+.moto-respira div div { animation: moto-respira calc(var(--beat) * 14) ease-in-out var(--since, 0ms) infinite alternate; }
+@keyframes moto-respira {
+  from { opacity: 0.45; }
+  to { opacity: 1; transform: scale(1.12); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .moving div { animation: none !important; }
   [class*="typing-"], [class*="reveal-"], [class*="reveal-"] .face, [class*="refuse-"], [class*="win-"] { animation: none; }
 }

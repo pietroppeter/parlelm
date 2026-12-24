@@ -57,6 +57,10 @@ test("every animation and font exists", () => {
   for (const [prefix, names] of [["reveal", Stili.REVEAL], ["typing", Stili.TYPING], ["win", Stili.WIN]])
     for (const name in names) if (name !== "nessuna") assert.ok(css.includes(`.${prefix}-${name}`), `${prefix}-${name}`);
   for (const name in Stili.REFUSE) if (name !== "nessuna") for (const v of "ab") assert.ok(css.includes(`.refuse-${name}-${v} `));
+  for (const [texture, name] of Object.entries(Stili.MOTION)) {
+    assert.ok(Stili.TEX[texture], texture);
+    assert.ok(css.includes(`.moto-${name} `), name);
+  }
   const fonts = read("static/fonts.css");
   for (const font in Stili.FONTS) assert.ok(fonts.includes(`"${font}"`), font);
   for (const [, file] of fonts.matchAll(/url\("(.*?)"\)/g)) assert.ok(fs.existsSync(path.join(__dirname, "../static", file)), file);
@@ -72,6 +76,15 @@ test("the shared result: three emoji and a link that may keep the style", () => 
   for (const wrong of ["abc", "🔴🔴⚫", "🔴⚫", "🔴🟡⚫🟣", ""]) assert.equal(Stili.fromQuery("?emoji=" + wrong), null, wrong);
   const [exact, present, missing] = Stili.emojiOf(Stili.byId("oggi").look.emoji);
   assert.ok(read("src/Sharing.elm").includes(`{ exact = "${exact}", present = "${present}", missing = "${missing}", hasLink = True }`));
+});
+
+test("the background moves only if asked, and only with a pattern that can", () => {
+  const motion = (query) => Stili.forElm(Stili.fromQuery(query)).look.pageMotion;
+  assert.equal(motion("?stile=natale"), "cade");
+  assert.equal(motion("?stile=natale&sfondo.animato=0"), "");
+  assert.equal(motion("?stile=hokusai"), "");
+  assert.equal(motion("?stile=hokusai&sfondo.animato=1"), "onda");
+  assert.equal(motion("?stile=pasqua&sfondo.animato=1"), "");
 });
 
 test("letters can be read on every color", () => {
