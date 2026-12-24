@@ -1,4 +1,4 @@
-module View.Dialog exposing (challengeInputId, closeButtonId, importLinkId, view)
+module View.Dialog exposing (challengeInputId, closeButtonId, importLinkId, openGameId, view)
 
 import Calendar
 import Element exposing (..)
@@ -37,14 +37,19 @@ importLinkId =
     "parle-statistics"
 
 
+openGameId : String
+openGameId =
+    "open-game"
+
+
 view : Theme -> Model -> Dialog -> Element Msg
 view theme model dialog =
     case dialog of
         Help ->
             viewWindow theme "Come si gioca" (viewHelp theme)
 
-        Archive month ->
-            viewWindow theme "Partite passate" (viewArchive theme model month)
+        Archive month chosen ->
+            viewWindow theme "Partite passate" (viewArchive theme model month chosen)
 
         Statistics ->
             viewWindow theme "Statistiche" (viewStatistics theme model)
@@ -243,15 +248,15 @@ viewHelp theme =
 -- ARCHIVE
 
 
-viewArchive : Theme -> Model -> Calendar.Month -> Element Msg
-viewArchive theme model month =
+viewArchive : Theme -> Model -> Calendar.Month -> Maybe Int -> Element Msg
+viewArchive theme model month chosen =
     let
         today =
             Calendar.today model.now
 
         arrow isEnabled name target icon =
             if isEnabled then
-                Ui.iconButton theme name (Open (Archive target)) icon
+                Ui.iconButton theme name (Open (Archive target Nothing)) icon
 
             else
                 el [ width (px 40), height (px 40) ] none
@@ -268,13 +273,59 @@ viewArchive theme model month =
         , row [ width fill ] (List.map weekday [ "L", "M", "M", "G", "V", "S", "D" ])
         , column [ width fill, spacing 6 ]
             (List.map
-                (\week -> row [ width fill ] (List.map (viewDay theme model today) week))
+                (\week -> row [ width fill ] (List.map (viewDay theme model today month chosen) week))
                 (Calendar.monthWeeks month)
             )
         , wrappedRow [ centerX, spacing 16, Font.size 15, Font.color theme.muted ]
             [ legend theme (Exact ' ') "vinta"
             , legend theme (Missing ' ') "persa"
             , legend theme (Present ' ') "in corso"
+            ]
+        , case chosen of
+            Just day ->
+                viewChosen theme model day
+
+            Nothing ->
+                none
+        ]
+
+
+{-| The game of a day already played: to look at it, or to play it again.
+-}
+viewChosen : Theme -> Model -> Int -> Element Msg
+viewChosen theme model day =
+    let
+        ( result, open, again ) =
+            case History.outcomeOfDay day model.history of
+                Just (Won n) ->
+                    ( "vinta\u{00A0}in\u{00A0}" ++ String.fromInt n, "Guarda", "Rigioca" )
+
+                Just Lost ->
+                    ( "persa", "Guarda", "Rigioca" )
+
+                _ ->
+                    ( "in corso", "Continua", "Ricomincia" )
+    in
+    column
+        [ width fill
+        , spacing 12
+        , paddingEach { top = 16, right = 0, bottom = 0, left = 0 }
+        , Border.widthEach { top = 2, right = 0, bottom = 0, left = 0 }
+        , Border.color theme.line
+        ]
+        [ prose [ Font.center, Font.semiBold, Region.announce ] (Calendar.dayLabel day ++ ", " ++ result)
+        , prose [ Font.center, Font.size 15, Font.color theme.muted ]
+            (if History.isCounted day model.history then
+                "Se ricominci, i tentativi si cancellano, ma nelle statistiche resta la prima partita."
+
+             else
+                "Se ricominci, i tentativi si cancellano. Non conta per le statistiche."
+            )
+        , row [ centerX, spacing 10 ]
+            [ Ui.primaryButtonWith [ htmlAttribute (Html.Attributes.id openGameId) ]
+                theme
+                { onPress = Just (Play (Daily day)), label = open }
+            , Ui.secondaryButton theme { onPress = Just (Replay day), label = again }
             ]
         ]
 
@@ -287,8 +338,8 @@ legend theme matched name =
         ]
 
 
-viewDay : Theme -> Model -> Int -> Maybe Int -> Element Msg
-viewDay theme model today cell =
+viewDay : Theme -> Model -> Int -> Calendar.Month -> Maybe Int -> Maybe Int -> Element Msg
+viewDay theme model today month chosen cell =
     let
         side =
             40
@@ -329,7 +380,7 @@ viewDay theme model today cell =
                          , height (px side)
                          , Font.size 16
                          , htmlAttribute
-                            (Html.Attributes.classList [ ( "to-play", kind == Ui.Empty ) ])
+                            (Html.Attributes.classList [ ( "to-play", kind == Ui.Empty ), ( "chosen", chosen == Just day ) ])
                          , if Daily day == model.mode then
                             Font.extraBold
 
@@ -339,7 +390,16 @@ viewDay theme model today cell =
                          ]
                             ++ Ui.block { theme | background = theme.surface } (square side) kind
                         )
-                        { onPress = Just (Play (Daily day)), label = Ui.glyph theme (square side) kind (number day) }
+                        { onPress =
+                            Just
+                                (if History.canReplay { today = today } day model.history then
+                                    Open (Archive month (Just day))
+
+                                 else
+                                    Play (Daily day)
+                                )
+                        , label = Ui.glyph theme (square side) kind (number day)
+                        }
 
 
 

@@ -213,6 +213,61 @@ suite =
                         |> Result.map .imported
                         |> Expect.equal (Ok Nothing)
             ]
+        , describe "playing again"
+            [ test "clears the game" <|
+                \_ ->
+                    playedOn [ 1, 2 ]
+                        |> History.reset 1
+                        |> (\h -> ( History.guesses (Daily 1) h, History.outcomeOfDay 1 h, History.outcomeOfDay 2 h ))
+                        |> Expect.equal ( [], Nothing, Just (Won 1) )
+            , test "the first game is the one that counts, as many times as it is played again" <|
+                \_ ->
+                    playedOn [ 1, 2, 3 ]
+                        |> History.reset 2
+                        |> lose 2
+                        |> History.reset 2
+                        |> lose 2
+                        |> History.stats { today = 3 }
+                        |> Expect.equal (History.stats { today = 3 } (playedOn [ 1, 2, 3 ]))
+            , test "today's word lost and then won is still lost" <|
+                \_ ->
+                    lose 3 (playedOn [ 1, 2 ])
+                        |> History.reset 3
+                        |> winOn 3
+                        |> History.stats { today = 3 }
+                        |> (\s -> ( s.played, s.won, s.streak ))
+                        |> Expect.equal ( 3, 2, 0 )
+            , test "a game from the archive does not start to count" <|
+                \_ ->
+                    History.addGuess { today = 9 } (Daily 2) (Validate.secretWord 2) History.empty
+                        |> History.reset 2
+                        |> History.addGuess { today = 9 } (Daily 2) (Validate.secretWord 2)
+                        |> History.stats { today = 9 }
+                        |> .played
+                        |> Expect.equal 0
+            , test "not while the game can still count" <|
+                \_ ->
+                    let
+                        started =
+                            History.addGuess { today = 3 } (Daily 3) "ZUPPA" History.empty
+                    in
+                    [ History.canReplay { today = 3 } 3 History.empty
+                    , History.canReplay { today = 3 } 3 started
+                    , History.canReplay { today = 4 } 3 started
+                    , History.canReplay { today = 5 } 3 started
+                    , History.canReplay { today = 3 } 3 (winOn 3 History.empty)
+                    ]
+                        |> Expect.equal [ False, False, False, True, True ]
+            , test "survives being saved" <|
+                \_ ->
+                    let
+                        history =
+                            History.reset 1 (playedOn [ 1, 2 ])
+                    in
+                    History.encode history
+                        |> Decode.decodeValue History.decoder
+                        |> Expect.equal (Ok history)
+            ]
         , test "the history survives being saved" <|
             \_ ->
                 let
@@ -236,6 +291,12 @@ import_ day text history =
     History.importedFrom { today = day } text
         |> Maybe.map (\imported -> History.import_ imported history)
         |> Maybe.withDefault history
+
+
+lose : Int -> History -> History
+lose day history =
+    List.repeat Game.maxGuesses "ZUPPA"
+        |> List.foldl (History.addGuess { today = day } (Daily day)) history
 
 
 playedOn : List Int -> History

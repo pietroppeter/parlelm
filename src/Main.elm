@@ -142,6 +142,21 @@ update msg model =
         Play mode ->
             ( play mode model, Ports.setHash (hashOf model mode) )
 
+        Replay day ->
+            let
+                history =
+                    History.reset day model.history
+
+                mode =
+                    Daily day
+            in
+            ( play mode { model | history = history }
+            , Cmd.batch
+                [ Ports.saveHistory (History.encode history)
+                , Ports.setHash (hashOf model mode)
+                ]
+            )
+
         Open dialog ->
             openDialog dialog model
 
@@ -312,6 +327,9 @@ openDialog dialog model =
 
             ImportStatistics _ ->
                 View.importLinkId
+
+            Archive _ (Just _) ->
+                View.openGameId
 
             _ ->
                 View.closeButtonId

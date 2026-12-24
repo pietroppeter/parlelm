@@ -1,4 +1,4 @@
-module View exposing (challengeInputId, closeButtonId, importLinkId, revealDuration, view)
+module View exposing (challengeInputId, closeButtonId, importLinkId, openGameId, revealDuration, view)
 
 import Calendar
 import Element exposing (..)
@@ -32,6 +32,11 @@ challengeInputId =
 importLinkId : String
 importLinkId =
     View.Dialog.importLinkId
+
+
+openGameId : String
+openGameId =
+    View.Dialog.openGameId
 
 
 
@@ -202,7 +207,7 @@ viewHeader theme model =
             ]
         , row [ alignRight ]
             [ Ui.iconButton theme "Come si gioca" (Open Help) Icon.help
-            , Ui.iconButton theme "Partite passate" (Open (Archive month)) Icon.calendar
+            , Ui.iconButton theme "Partite passate" (Open (Archive month Nothing)) Icon.calendar
             , Ui.iconButton theme "Statistiche" (Open Statistics) Icon.chart
             , Ui.iconButton theme "Sfida un amico" (Open (NewChallenge "")) Icon.send
             , Ui.iconButton theme "Aspetto" (Open Appearance) Icon.palette
@@ -474,7 +479,7 @@ viewResult theme model result =
             [ Ui.primaryButton theme { onPress = Just ShareResult, label = "Condividi" }
             , if model.mode == Daily today then
                 Ui.secondaryButton theme
-                    { onPress = Just (Open (Archive (Calendar.monthOfDay today)))
+                    { onPress = Just (Open (Archive (Calendar.monthOfDay today) Nothing))
                     , label = "Partite passate"
                     }
 
