@@ -118,37 +118,34 @@ outcomeOfDay day history =
 -- PLAYING AGAIN
 
 
-{-| Every game can be played again, except the one still going on that can count for the
-statistics: starting it over would be a way to have more guesses.
+{-| Only a game that is over can be played again: one in progress has to be finished.
 -}
-canReplay : { today : Int } -> Int -> History -> Bool
-canReplay { today } day history =
-    case Dict.get day history.daily of
-        Just game ->
-            isOver day game || not game.live || today > day + 1
-
-        Nothing ->
-            False
+canReplay : Int -> History -> Bool
+canReplay day history =
+    Dict.get day history.daily
+        |> Maybe.map (isOver day)
+        |> Maybe.withDefault False
 
 
-{-| Clears the game of a day. If it counted for the statistics, it still does.
+{-| Clears the game of a day, if it is over. If it counted for the statistics, it still
+does.
 -}
 reset : Int -> History -> History
 reset day history =
-    { history
-        | daily = Dict.remove day history.daily
-        , counted =
-            case Dict.get day history.daily of
-                Just game ->
-                    if game.live && isOver day game then
-                        Dict.insert day game.guesses history.counted
+    if canReplay day history then
+        { history
+            | daily = Dict.remove day history.daily
+            , counted =
+                case Dict.get day (countedGames history) of
+                    Just game ->
+                        Dict.insert day game history.counted
 
-                    else
+                    Nothing ->
                         history.counted
+        }
 
-                Nothing ->
-                    history.counted
-    }
+    else
+        history
 
 
 {-| Whether the statistics have a game of this day.

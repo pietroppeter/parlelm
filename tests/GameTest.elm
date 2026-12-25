@@ -245,19 +245,19 @@ suite =
                         |> History.stats { today = 9 }
                         |> .played
                         |> Expect.equal 0
-            , test "not while the game can still count" <|
+            , test "not while the game is in progress, not even one played again" <|
                 \_ ->
                     let
-                        started =
-                            History.addGuess { today = 3 } (Daily 3) "ZUPPA" History.empty
+                        start day =
+                            History.addGuess { today = 9 } (Daily day) "ZUPPA"
+
+                        history =
+                            playedOn [ 1, 2 ] |> History.reset 2 |> start 2 |> start 3 |> start 9
                     in
-                    [ History.canReplay { today = 3 } 3 History.empty
-                    , History.canReplay { today = 3 } 3 started
-                    , History.canReplay { today = 4 } 3 started
-                    , History.canReplay { today = 5 } 3 started
-                    , History.canReplay { today = 3 } 3 (winOn 3 History.empty)
-                    ]
-                        |> Expect.equal [ False, False, False, True, True ]
+                    ( List.filter (\day -> History.canReplay day history) [ 1, 2, 3, 4, 9 ]
+                    , List.filter (\day -> History.reset day history /= history) [ 1, 2, 3, 4, 9 ]
+                    )
+                        |> Expect.equal ( [ 1 ], [ 1 ] )
             , test "survives being saved" <|
                 \_ ->
                     let

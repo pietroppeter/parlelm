@@ -44,7 +44,7 @@ type alias Toast =
 
 type Dialog
     = Help
-      -- The month on the calendar, and the day chosen among the ones already played
+      -- The month on the calendar, and the day chosen among the ones that are over
     | Archive Calendar.Month (Maybe Int)
     | Statistics
     | ImportStatistics String

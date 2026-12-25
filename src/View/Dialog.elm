@@ -290,22 +290,23 @@ viewArchive theme model month chosen =
         ]
 
 
-{-| The game of a day already played: to look at it, or to play it again.
+{-| The game of a day that is over: to look at it, or to play it again.
 -}
 viewChosen : Theme -> Model -> Int -> Element Msg
 viewChosen theme model day =
-    let
-        ( result, open, again ) =
-            case History.outcomeOfDay day model.history of
-                Just (Won n) ->
-                    ( "vinta\u{00A0}in\u{00A0}" ++ String.fromInt n, "Guarda", "Rigioca" )
+    case History.outcomeOfDay day model.history of
+        Just (Won n) ->
+            viewOver theme model day ("vinta\u{00A0}in\u{00A0}" ++ String.fromInt n)
 
-                Just Lost ->
-                    ( "persa", "Guarda", "Rigioca" )
+        Just Lost ->
+            viewOver theme model day "persa"
 
-                _ ->
-                    ( "in corso", "Continua", "Ricomincia" )
-    in
+        _ ->
+            none
+
+
+viewOver : Theme -> Model -> Int -> String -> Element Msg
+viewOver theme model day result =
     column
         [ width fill
         , spacing 12
@@ -324,8 +325,8 @@ viewChosen theme model day =
         , row [ centerX, spacing 10 ]
             [ Ui.primaryButtonWith [ htmlAttribute (Html.Attributes.id openGameId) ]
                 theme
-                { onPress = Just (Play (Daily day)), label = open }
-            , Ui.secondaryButton theme { onPress = Just (Replay day), label = again }
+                { onPress = Just (Play (Daily day)), label = "Guarda" }
+            , Ui.secondaryButton theme { onPress = Just (Replay day), label = "Rigioca" }
             ]
         ]
 
@@ -392,7 +393,7 @@ viewDay theme model today month chosen cell =
                         )
                         { onPress =
                             Just
-                                (if History.canReplay { today = today } day model.history then
+                                (if History.canReplay day model.history then
                                     Open (Archive month (Just day))
 
                                  else
