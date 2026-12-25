@@ -33,6 +33,7 @@ The page at `/stile/` is an editor, with a guide in Italian for whoever is not i
 - `chiaro.exact=0a7d5c` and `scuro.exact=0a7d5c` change one color, with the names of `src/Theme.elm`
 - `forma.exact`, `forma.present`, `forma.missing`, `forma.typed` and `forma.key` change one shape, `font` the font
 - `scopri`, `scrivi`, `rifiuta` and `vinci` change one animation, `velocita=150` their speed
+- `sfondo.animato=1` or `0` moves the background or keeps it still, for the patterns in `MOTION` in `static/styles.js`
 - `emoji=🌊🔴⬛` changes the emoji of the shared result (right place, wrong place, missing), `emoji=carle` takes them from another style
 - `link=no` leaves the link out of the shared result, `link=stile` adds the style to it. Challenges always have their link
 
