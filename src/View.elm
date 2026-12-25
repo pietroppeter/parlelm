@@ -1,4 +1,4 @@
-module View exposing (challengeInputId, closeButtonId, revealDuration, view)
+module View exposing (challengeInputId, closeButtonId, importLinkId, revealDuration, view)
 
 import Calendar
 import Element exposing (..)
@@ -27,6 +27,11 @@ closeButtonId =
 challengeInputId : String
 challengeInputId =
     View.Dialog.challengeInputId
+
+
+importLinkId : String
+importLinkId =
+    View.Dialog.importLinkId
 
 
 
