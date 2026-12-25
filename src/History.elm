@@ -3,13 +3,16 @@ module History exposing
     , Imported
     , Stats
     , addGuess
+    , canReplay
     , decoder
     , empty
     , encode
     , guesses
     , import_
     , importedFrom
+    , isCounted
     , outcomeOfDay
+    , reset
     , stats
     )
 
@@ -26,6 +29,10 @@ import Json.Encode as Encode
 
 type alias History =
     { daily : Dict Int DailyGame
+
+    -- The first game of the days that are being played again, or have been: it is the
+    -- one that counts for the statistics
+    , counted : Dict Int (List String)
     , custom : Dict String (List String)
     , imported : Maybe Imported
     , helpSeen : Bool
@@ -57,7 +64,7 @@ type alias Imported =
 
 empty : History
 empty =
-    { daily = Dict.empty, custom = Dict.empty, imported = Nothing, helpSeen = False }
+    { daily = Dict.empty, counted = Dict.empty, custom = Dict.empty, imported = Nothing, helpSeen = False }
 
 
 guesses : Mode -> History -> List String
@@ -88,7 +95,7 @@ addGuess { today } mode guess history =
                             game.live && today <= day + 1
 
                         Nothing ->
-                            day == today
+                            day == today && not (Dict.member day history.counted)
             in
             { history
                 | daily =
@@ -108,6 +115,59 @@ outcomeOfDay day history =
 
 
 
+-- PLAYING AGAIN
+
+
+{-| Only a game that is over can be played again: one in progress has to be finished.
+-}
+canReplay : Int -> History -> Bool
+canReplay day history =
+    Dict.get day history.daily
+        |> Maybe.map (isOver day)
+        |> Maybe.withDefault False
+
+
+{-| Clears the game of a day, if it is over. If it counted for the statistics, it still
+does.
+-}
+reset : Int -> History -> History
+reset day history =
+    if canReplay day history then
+        { history
+            | daily = Dict.remove day history.daily
+            , counted =
+                case Dict.get day (countedGames history) of
+                    Just game ->
+                        Dict.insert day game history.counted
+
+                    Nothing ->
+                        history.counted
+        }
+
+    else
+        history
+
+
+{-| Whether the statistics have a game of this day.
+-}
+isCounted : Int -> History -> Bool
+isCounted day history =
+    Dict.member day (countedGames history)
+
+
+countedGames : History -> Dict Int (List String)
+countedGames history =
+    Dict.filter (\day game -> game.live && isOver day game) history.daily
+        |> Dict.map (\_ game -> game.guesses)
+        |> Dict.union history.counted
+
+
+isOver : Int -> DailyGame -> Bool
+isOver day game =
+    Game.outcome (Game.solution (Daily day)) game.guesses /= Playing
+
+
+
 -- STATISTICS
 
 
@@ -124,9 +184,8 @@ stats : { today : Int } -> History -> Stats
 stats { today } history =
     let
         results =
-            Dict.filter (\_ game -> game.live) history.daily
-                |> Dict.map (\day game -> Game.outcome (Game.solution (Daily day)) game.guesses)
-                |> Dict.filter (\_ result -> result /= Playing)
+            countedGames history
+                |> Dict.map (\day -> Game.outcome (Game.solution (Daily day)))
 
         wins =
             Dict.filter (\_ result -> result /= Lost) results
@@ -300,6 +359,7 @@ encode history =
                 )
                 history.daily
            )
+         , ( "counted", Encode.dict String.fromInt encodeGuesses history.counted )
          , ( "custom", Encode.dict identity encodeGuesses history.custom )
          , ( "helpSeen", Encode.bool history.helpSeen )
          ]
@@ -340,7 +400,7 @@ decoder =
                     (\( day, game ) -> Maybe.map (\d -> ( d, game )) (String.toInt day))
                 >> Dict.fromList
     in
-    Decode.map4 History
+    Decode.map5 History
         (Decode.field "daily"
             (Decode.dict
                 (Decode.map2 DailyGame
@@ -349,6 +409,9 @@ decoder =
                 )
                 |> Decode.map toDays
             )
+        )
+        (Decode.maybe (Decode.field "counted" (Decode.dict guessesDecoder |> Decode.map toDays))
+            |> Decode.map (Maybe.withDefault Dict.empty)
         )
         (Decode.field "custom" (Decode.dict guessesDecoder))
         (Decode.maybe (Decode.field "imported" importedDecoder))
