@@ -19,7 +19,7 @@ const look = (shapes, font, weight, o) => Object.assign({
   shapes: Object.fromEntries(["exact","present","missing","typed","key"].map((k, i) => [k, shapes.split(" ")[i]])),
   font, weight, letter: 54, lower: false, gap: 6, border: 2, outline: 0, round: 24,
   bgTex: "nessuna", bgAlpha: 40, bgSize: 28, bgMove: false, tileTex: "nessuna", tileAlpha: 25, tileSize: 14,
-  reveal: "gira", typing: "pop", refuse: "scuoti", win: "nessuna", speed: 100, link: "si"
+  reveal: "gira", typing: "pop", refuse: "scuoti", win: "nessuna", speed: 100, link: "si", ends: {}
 }, o);
 
 const STYLES = [
@@ -168,6 +168,11 @@ const CHOICES = { font: ["font", FONTS], bgTex: ["sfondo", TEX], tileTex: ["case
 // Il link sotto il risultato condiviso: non fa parte di nessuno stile, quindi resta quando si cambia stile
 const FLAGS = { lower: "minuscole", bgMove: "sfondo.animato" }; // 1 o 0
 const LINK = { si: "Sì", stile: "Sì, con questo stile", no: "No" };
+// I messaggi di fine partita, per numero di tentativi. Come il link, restano quando si cambia stile:
+// in look.ends ci sono solo quelli cambiati. PAROLA diventa la parola da indovinare.
+const ENDS = { 1: "Alla prima! Incredibile", 2: "In due! Fantastico", 3: "In tre, che colpo!", 4: "In quattro, ben fatto", 5: "In cinque, ci sei", 6: "All’ultimo tentativo!", persa: "Era PAROLA" };
+const END_LENGTH = 40;
+const endOf = (look, k) => look.ends[k] || ENDS[k];
 const MODES = { chiaro: "light", scuro: "dark" };
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -208,6 +213,7 @@ const toQuery = (s, isDark) => {
   for (const n of near) if (n.id !== main) q.set(n.part, n.id);
   for (const n of near) for (const [k, v] of n.diff) q.set(k, v);
   if (s.look.link !== "si") q.set("link", s.look.link);
+  for (const k in ENDS) if (s.look.ends[k]) q.set(`fine.${k}`, s.look.ends[k]);
   if (isDark !== undefined) q.set("tema", isDark ? "scuro" : "chiaro");
   return q.toString();
 };
@@ -236,6 +242,10 @@ const fromQuery = search => {
   const emoji = emojiOf(q.get("emoji") || ""), link = q.get("link");
   if (emoji) { s.look.emoji = emoji.join(""); found = true; }
   if (link && has(LINK, link)) { s.look.link = link; found = true; }
+  for (const k in ENDS) {
+    const v = [...(q.get(`fine.${k}`) || "").replace(/\s+/g, " ").trim()].slice(0, END_LENGTH).join("").trim();
+    if (v) { if (v !== ENDS[k]) s.look.ends[k] = v; found = true; }
+  }
   for (const k in FLAGS) { const v = q.get(FLAGS[k]); if (v === "1" || v === "0") { s.look[k] = v === "1"; found = true; } }
   return found ? { light: s.light, dark: s.dark, look: s.look } : null;
 };
@@ -258,6 +268,7 @@ const forElm = s => {
   const shape = x => { const sh = SHAPES[x]; return { corners: sh.r || [], polygon: polygon(sh), scale: sh.s || 1, dx: sh.dx || 0, dy: sh.dy || 0 }; };
   return {
     light: theme(s.light), dark: theme(s.dark),
+    messages: { won: [1, 2, 3, 4, 5, 6].map(n => endOf(L, n)), lost: endOf(L, "persa") },
     sharing: { emoji: emojiOf(L.emoji), hasLink: L.link !== "no" },
     look: {
       font: L.font, isSerif: FONTS[L.font] === "serif", isWide: WIDE.includes(L.font), weight: L.weight, letter: L.letter, lower: L.lower,
@@ -268,7 +279,7 @@ const forElm = s => {
   };
 };
 
-return { KEYS, FONTS, WIDE, SHAPES, TEX, REVEAL, TYPING, REFUSE, WIN, MOTION, LINK, STYLES, PARTS, NUMBERS, byId, emojiOf, clone, motionOf, sources, toQuery, fromQuery, themeOf, alpha, polygon, texture, ratio, forElm };
+return { KEYS, FONTS, WIDE, SHAPES, TEX, REVEAL, TYPING, REFUSE, WIN, MOTION, LINK, ENDS, END_LENGTH, STYLES, PARTS, NUMBERS, byId, emojiOf, clone, motionOf, endOf, sources, toQuery, fromQuery, themeOf, alpha, polygon, texture, ratio, forElm };
 })();
 
 if (typeof module !== "undefined") module.exports = Stili;

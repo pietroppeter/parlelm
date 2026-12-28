@@ -5,6 +5,7 @@ import Expect
 import Game exposing (Mode(..), Outcome(..))
 import History exposing (History)
 import Json.Decode as Decode
+import Messages
 import Parole
 import Sharing
 import Test exposing (Test, describe, test)
@@ -84,6 +85,19 @@ suite =
                                 ++ String.repeat 6 "🟡🟣🟡⚫🟣\n"
                                 ++ Challenge.url "https://parle.it/" "FURBA"
                             )
+            ]
+        , describe "messages"
+            [ test "there is one for every number of guesses" <|
+                \_ ->
+                    List.map (Messages.ofWin Messages.default) (List.range 1 Game.maxGuesses)
+                        |> List.filter ((/=) "")
+                        |> List.length
+                        |> Expect.equal Game.maxGuesses
+            , test "the word is always told after a loss" <|
+                \_ ->
+                    List.map (\lost -> Messages.ofLoss { won = [], lost = lost } "FURBA")
+                        [ "Era PAROLA", "PAROLA, uffa", "Peccato!" ]
+                        |> Expect.equal [ "Era FURBA", "FURBA, uffa", "Peccato! Era FURBA" ]
             ]
         , describe "statistics"
             [ test "consecutive wins, today still to be played" <|
