@@ -87,6 +87,17 @@ test("the background moves only if asked, and only with a pattern that can", () 
   assert.equal(motion("?stile=pasqua&sfondo.animato=1"), "");
 });
 
+test("the messages at the end of a game", () => {
+  const style = Stili.fromQuery("?stile=carle&fine.1=Magia!&fine.persa=  Peccato,%0A PAROLA &fine.2=&fine.7=x&fine.3=" + "a".repeat(99));
+  assert.deepEqual(style.look.ends, { 1: "Magia!", persa: "Peccato, PAROLA", 3: "a".repeat(Stili.END_LENGTH) });
+  assert.deepEqual(Stili.fromQuery("?" + Stili.toQuery(style)), style);
+  const { won, lost } = Stili.forElm(style).messages;
+  assert.deepEqual([won.length, won[0], won[1], lost], [6, "Magia!", Stili.ENDS[2], "Peccato, PAROLA"]);
+  assert.equal(Stili.fromQuery("?fine.2="), null);
+  const elm = read("src/Messages.elm");
+  for (const text of Object.values(Stili.ENDS)) assert.ok(elm.includes(`"${text}"`), text);
+});
+
 test("letters can be read on every color", () => {
   const luminance = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

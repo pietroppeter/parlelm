@@ -8,6 +8,7 @@ import Challenge
 import Game exposing (Mode(..), Outcome(..))
 import History
 import Json.Decode as Decode
+import Messages
 import Ports
 import Process
 import Sharing
@@ -61,6 +62,7 @@ init flags =
             , style = Theme.fromFlags flags.style
             , styleQuery = flags.styleQuery
             , sharing = Sharing.fromFlags flags.style
+            , messages = Messages.fromFlags flags.style
             , history = history
             , mode = Daily (Calendar.today now)
             , current = ""

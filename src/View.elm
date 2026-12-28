@@ -11,6 +11,7 @@ import Game exposing (Mode(..), Outcome(..))
 import History
 import Html exposing (Html)
 import Html.Attributes
+import Messages
 import Theme exposing (Look, Theme)
 import Types exposing (Dialog(..), Model, Msg(..))
 import View.Dialog
@@ -469,10 +470,10 @@ viewResult theme model result =
             [ text
                 (case result of
                     Won n ->
-                        praise n
+                        Messages.ofWin model.messages n
 
                     _ ->
-                        "Era " ++ secret
+                        Messages.ofLoss model.messages secret
                 )
             ]
         , row [ centerX, spacing 10 ]
@@ -502,28 +503,6 @@ viewResult theme model result =
           else
             none
         ]
-
-
-praise : Int -> String
-praise guesses =
-    case guesses of
-        1 ->
-            "Alla prima! Incredibile"
-
-        2 ->
-            "In due! Fantastico"
-
-        3 ->
-            "In tre, che colpo!"
-
-        4 ->
-            "In quattro, ben fatto"
-
-        5 ->
-            "In cinque, ci sei"
-
-        _ ->
-            "All’ultimo tentativo!"
 
 
 

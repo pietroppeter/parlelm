@@ -4,6 +4,7 @@ import Calendar
 import Game exposing (Mode)
 import History exposing (History)
 import Json.Decode
+import Messages exposing (Messages)
 import Sharing exposing (Sharing)
 import Theme
 import Time
@@ -20,6 +21,7 @@ type alias Model =
     -- The style as it is written in the address, or an empty string
     , styleQuery : String
     , sharing : Sharing
+    , messages : Messages
     , history : History
     , mode : Mode
     , current : String

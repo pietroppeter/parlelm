@@ -14,7 +14,7 @@ What it does:
 - calendar with your past games, where you can also play the days you missed, or play again a game that is over (the first one counts for the statistics)
 - custom games: choose a word and send the link to a friend
 - share the result of a game
-- styles to choose, mix and change at [parle.it/stile](https://parle.it/stile/)
+- styles to choose and change at [parle.it/stile](https://parle.it/stile/)
 - light and dark theme (the palette button has the themes and the link to the styles), on screen and physical keyboard
 
 Started at [![Open Source Saturday](https://img.shields.io/badge/%E2%9D%A4%EF%B8%8F-open%20source%20saturday-F64060.svg)](https://www.meetup.com/it-IT/Open-Source-Saturday-Milano/)
@@ -35,6 +35,7 @@ The page at `/stile/` is an editor, with a guide in Italian for whoever is not i
 - `scopri`, `scrivi`, `rifiuta` and `vinci` change one animation, `velocita=150` their speed
 - `sfondo.animato=1` or `0` moves the background or keeps it still, for the patterns in `MOTION` in `static/styles.js`
 - `emoji=🌊🔴⬛` changes the emoji of the shared result (right place, wrong place, missing), `emoji=carle` takes them from another style
+- `fine.1` to `fine.6` change the message for who wins with that number of guesses, `fine.persa` the one for who loses, where `PAROLA` becomes the word
 - `link=no` leaves the link out of the shared result, `link=stile` adds the style to it. Challenges always have their link
 
 The other parameters are in `NUMBERS` and `CHOICES` in `static/styles.js`. What is not valid is ignored, and without parameters the game has its usual look.
@@ -66,6 +67,7 @@ npm test
 - `src/View.elm` and `src/View/`: board, keyboard and dialogs
 - `src/Word.elm` and `src/Game.elm`: matching and rules of the game
 - `src/History.elm`: saved games and statistics
+- `src/Messages.elm`: messages at the end of a game
 - `src/Sharing.elm`: emoji and link of the shared result
 - `src/Calendar.elm`: days, months and when the word changes
 - `src/Challenge.elm`: links of the custom games

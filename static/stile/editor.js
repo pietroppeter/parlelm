@@ -14,12 +14,11 @@ const NAMES = {
 };
 const PAIRS = { ink: ["background","surface","typed","key"], muted: ["background","surface"], accent: ["background"], accentInk: ["accent"], exactInk: ["exact"], presentInk: ["present"], missingInk: ["missing"] };
 const STATES = { exact: "Al posto giusto", present: "In un altro posto", missing: "Assente", typed: "Scritta o vuota", key: "Tasti" };
-const TABS = { guida: "Guida", versioni: "Versioni", mix: "Mescola", colori: "Colori", forme: "Forme", carattere: "Carattere", trame: "Trame", animazioni: "Animazioni", condivisione: "Condivisione", salva: "Salva" };
-const PARTS = { colori: "Colori", forme: "Forme", carattere: "Carattere", trame: "Trame", animazioni: "Animazioni", emoji: "Emoji" };
+const TABS = { guida: "Guida", versioni: "Versioni", colori: "Colori", forme: "Forme", carattere: "Carattere", trame: "Trame", animazioni: "Animazioni", messaggi: "Messaggi", condivisione: "Condivisione", salva: "Salva" };
 const PICKS = [["Di festa, per Natale", "natale"], ["Allegro, per giocare con i bambini", "carle"], ["Tranquillo, che non stanca gli occhi", "iwasaki"], ["Chiaro e deciso, si legge da lontano", "bruna"], ["Elegante, con un’aria antica", "hokusai"], ["Semplice, solo forme e colori", "munari"], ["Pazzo, che si fa notare", "kusama"]];
 const EMOJI = ["🟩🟨⬛", "💚💛🖤", "🍓🍌🫐", "🍕🍋🧄", "🐸🐥🐜", "⭐🌙☁️", "😍🤔😴", "👍👀👎"]; // oltre a quelle degli stili
 const PLACES = ["Al posto giusto", "In un altro posto", "Assente"];
-const FESTE = ["natale", "capodanno", "pasqua", "ferragosto", "halloween"].map(byId), ARTISTI = STYLES.filter(s => s.id !== "oggi" && !FESTE.includes(s)), ORDER = [...FESTE, ...ARTISTI, byId("oggi")];
+const FESTE = ["natale", "capodanno", "pasqua", "ferragosto", "halloween"].map(byId), ARTISTI = STYLES.filter(s => s.id !== "oggi" && !FESTE.includes(s));
 
 // ---- stato
 const from = s => ({ light: clone(s.light), dark: clone(s.dark), look: clone(s.look) });
@@ -77,11 +76,15 @@ const mini = (X, t, w) => `<span class="mini" style="${type(X)}gap:${Math.min(6,
 const ICON = { help: '<path d="M8.5 8.8a3.6 3.6 0 1 1 5.4 3.1c-1.3.8-1.9 1.5-1.9 2.9M12 19v.01"/>', cal: '<path d="M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7"/>', chart: '<path d="M6 20v-7M12 20V5M18 20v-10"/>', send: '<path d="M20.5 3.5L10 14M20.5 3.5L14 20.5L10 14L3.5 10z"/>', palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2.2-1.1 1.8-2.3c-.5-1.5.4-2.7 2-2.7h2c1.6 0 2.7-1.3 2.7-3c0-5-3.8-9-8.5-9zM7.6 12.5v.01M9.6 8.2v.01M14.4 8.2v.01"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M9 6h11v12H9L3.5 12zM12.5 9.8l4 4.4M16.5 9.8l-4 4.4"/>' };
 const ico = n => `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
+// La partita finita che si vede nell’anteprima: vinta al tentativo endShown, o persa
+let endShown = "3";
+const ending = () => { const tries = ["CARTE", "SOGNI", "PORTE", "FORTE", "FIERE", "FIERA"]; return endShown === "persa" ? tries : [...tries.slice(0, endShown - 1), SECRET]; };
+const endText = k => { const text = Stili.endOf(S.look, k); return k !== "persa" ? text : text.includes("PAROLA") ? text.replaceAll("PAROLA", SECRET) : `${text} Era ${SECRET}`; }; // come src/Messages.elm
 const game = () => {
-  const t = T(), L = S.look, drift = Stili.motionOf(L), won = screen === "vinta", list = won ? ["CARTE", "SOGNI", "FIORE"] : guesses, typed = won ? "" : cur;
+  const t = T(), L = S.look, drift = Stili.motionOf(L), shown = screen === "vinta", list = shown ? ending() : guesses, typed = shown ? "" : cur, won = shown && endShown !== "persa";
   const side = Math.min(66, Math.floor((374 - 16 - 4 * L.gap) / 5), Math.floor((720 - 56 - 32 - 184 - 24 - 5 * L.gap) / 6));
   const btn = (s, on) => `<span class="btn" style="border-radius:${L.round}px;${on ? `background:${t.accent};color:${t.accentInk}` : `box-shadow:inset 0 0 0 2px ${t.typedLine}`}">${s}</span>`;
-  const winner = won ? list.length - 1 : list.indexOf(SECRET);
+  const winner = list.indexOf(SECRET);
   const rows = Array.from({ length: 6 }, (_, r) => {
     const g = list[r], m = g && match(g, SECRET);
     return `<div class="row ${motion === "refuse" && r === list.length ? `refuse-${L.refuse}-a` : ""}" style="gap:${L.gap}px">${[0,1,2,3,4].map(i => { const reveal = motion === "reveal" && r === list.length - 1, st = m ? m[i] : r === list.length && typed[i] ? "typed" : "empty"; return tile(st, g ? g[i] : r === list.length ? typed[i] || "" : "", side, side, S, t, { tag: "button", attr: `data-go="${st === "empty" ? "line" : st}" aria-label="Cambia il colore: ${st === "empty" ? "casella vuota" : STATES[st]}"`, face: reveal, cls: `col-${i} ` + (reveal ? `reveal-${L.reveal}` : motion === "win" && r === winner ? `win-${L.win}` : st === "typed" && (motion === "typing" || motion === "last" && i === typed.length - 1) ? `typing-${L.typing}` : "") }); }).join("")}</div>`; }).join("");
@@ -90,11 +93,12 @@ const game = () => {
   const kw = Math.floor((374 - 54) / 10), key = (c, st, w, label, html) => tile(st, c, w, 52, S, t, { tag: "button", key: 1, fs: c === "INVIO" ? (Stili.WIDE.includes(L.font) ? 9.5 : 12.5) : 19 * Math.min(1.1, L.letter / 54), html, attr: `data-key="${c}" aria-label="${label || c}"` });
   const kb = `<div class="kb" style="gap:6px">${["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map((r, i) => `<div class="row" style="gap:6px">${i === 2 ? key("INVIO", "enter", 50) : ""}${[...r].map(c => key(c, known[c] || "key", kw)).join("")}${i === 2 ? key("CANC", "back", 50, "Cancella", ico("back")) : ""}</div>`).join("")}</div>`;
   const over = guesses.includes(SECRET) || guesses.length >= 6;
-  const end = `<div class="end"><span style="font-size:26px">${won || guesses.includes(SECRET) ? "In tre, che colpo!".replace("tre", won ? "tre" : ["una","due","tre","quattro","cinque","sei"][guesses.length - 1]) : "Era " + SECRET}</span><span style="display:flex;gap:10px">${btn("Condividi", 1)}${won ? btn("Partite passate") : `<button data-again class="btn" style="color:inherit;font:inherit;font-size:17px;border-radius:${L.round}px;box-shadow:inset 0 0 0 2px ${t.typedLine}">Rigioca</button>`}</span><span style="font-size:16px;color:${t.muted}">Prossima parola tra 03:46:12</span></div>`;
+  const result = list.includes(SECRET) ? list.indexOf(SECRET) + 1 : "persa";
+  const end = `<div class="end"><span id="endmsg" style="font-size:26px;line-height:1.2;padding:0 12px">${esc(endText(result))}</span><span style="display:flex;gap:10px">${btn("Condividi", 1)}${shown ? btn("Partite passate") : `<button data-again class="btn" style="color:inherit;font:inherit;font-size:17px;border-radius:${L.round}px;box-shadow:inset 0 0 0 2px ${t.typedLine}">Rigioca</button>`}</span><span style="font-size:16px;color:${t.muted}">Prossima parola tra 03:46:12</span></div>`;
   return `<div class="g" style="${type(S)}color:${t.ink};background-color:${t.background};${drift ? "" : tex(L.bgTex, t.texture, L.bgAlpha, L.bgSize)}">${drift ? `<div class="moving moto-${drift}" style="--image:${Stili.texture(L.bgTex, t.texture, L.bgAlpha).replace(/"/g, "'")};--w:${L.bgSize};--h:${L.bgSize * Stili.ratio(L.bgTex)};--since:-${Math.round(performance.now())}ms"><div><div></div></div><div><div></div></div></div>` : ""}
   <div class="top"><span>parl<span style="color:${t.accent}">elm</span></span><span class="ic">${["help","cal","chart","send","palette"].map(n => `<span>${ico(n)}</span>`).join("")}</span></div>
   <div class="sub" style="color:${t.muted}">Anteprima: la parola è FIORE</div>
-  <div class="board" style="gap:${L.gap}px">${rows}</div>${won || over && !flipping ? end : kb}</div>${dialog(t, L, btn)}`;
+  <div class="board" style="gap:${L.gap}px">${rows}</div>${shown || over && !flipping ? end : kb}</div>${dialog(t, L, btn)}`;
 };
 const dialog = (t, L, btn) => {
   let title, html;
@@ -130,6 +134,8 @@ const slider = (k, l, a, b, u = "") => `<label class="sl" for="r-${k}"><span>${l
 const opts = (list, on, attr, draw1, cls = "") => `<div class="opts ${cls}">${list.map(k => `<button class="opt" ${attr}="${esc(k)}" aria-pressed="${k === on}">${draw1(k)}</button>`).join("")}</div>`;
 const texSw = (which) => k => { const t = T(), bg = which === "bgTex"; return `<span class="sw" style="background-color:${bg ? t.background : t.exact};${tex(k, bg ? t.texture : t.exactInk, 80, k === "macchie" || k === "velatura" ? 60 : 22)}box-shadow:0 0 0 1px var(--rule)"></span>${TEX[k][0]}`; };
 const moving = () => Stili.MOTION[S.look.bgTex] ? `<div class="seg" role="group" aria-label="Movimento dello sfondo"><button data-move="0" aria-pressed="${!S.look.bgMove}">Fermo</button><button data-move="1" aria-pressed="${S.look.bgMove}">Animato</button></div>` : `<p class="soft">Questo sfondo sta fermo. Si possono animare: ${Object.keys(Stili.MOTION).map(k => TEX[k][0].toLowerCase()).join(", ")}.</p>`;
+const TRIES = { 1: "Al primo tentativo", 2: "In due", 3: "In tre", 4: "In quattro", 5: "In cinque", 6: "In sei", persa: "Dopo sei tentativi" };
+const endField = k => `<label class="end-field" for="end-${k}"><span>${TRIES[k]}</span><input id="end-${k}" data-end="${k}" maxlength="${Stili.END_LENGTH}" autocomplete="off" placeholder="${esc(Stili.ENDS[k])}" value="${esc(Stili.endOf(S.look, k))}"></label>`;
 const warnings = () => { const t = T(); for (const k in PAIRS) { const el = $(`[data-warn="${k}"]`); if (!el) continue; const bad = PAIRS[k].filter(b => contrast(t[k], t[b]) < 4.5); el.hidden = !bad.length; if (bad.length) el.firstChild.textContent = `Si legge poco (${Math.min(...bad.map(b => contrast(t[k], t[b]))).toFixed(1)} su 4,5).`.replace(".", ","); } };
 const RADIO = { reveal: ["Le lettere si scoprono", REVEAL], typing: ["Scrivi una lettera", TYPING], refuse: ["La parola non va bene", REFUSE], win: ["Hai indovinato", WIN] };
 const PANEL = {
@@ -139,7 +145,7 @@ const PANEL = {
 <li><strong>Scegli una versione</strong><p>Parti da una delle frasi qui sopra, oppure guarda tutte le altre in <button class="lk" data-tab="versioni">Versioni</button>. Tocca e il gioco cambia subito.</p></li>
 <li><strong>Prova a giocare</strong><p>Nell’anteprima puoi scrivere: la parola è FIORE. Chiediti se leggi bene le lettere e se distingui a colpo d’occhio quella giusta, quella nel posto sbagliato e quella che non c’è.</p></li>
 <li><strong>Guardalo anche di sera</strong><p>Premi “Tema scuro”: ogni versione ne ha uno.</p></li>
-<li><strong>Cambia qualcosa, se ti va</strong><p>In <button class="lk" data-tab="mix">Mescola</button> prendi i colori da uno stile e le forme da un altro. Le altre schede servono per i dettagli. Se non ti piace, la freccia ↶ torna indietro.</p></li>
+<li><strong>Cambia qualcosa, se ti va</strong><p>Nelle altre schede ci sono i <button class="lk" data-tab="colori">colori</button>, le <button class="lk" data-tab="forme">forme</button>, il carattere e i movimenti. In <button class="lk" data-tab="messaggi">Messaggi</button> scrivi cosa dice il gioco a fine partita. Se non ti piace, la freccia ↶ torna indietro.</p></li>
 <li><strong>Gioca</strong><p>Premi “Gioca così”: si apre il gioco vero, con la parola di oggi e il tuo tema. Per tornare qui premi la tavolozza in alto a destra nel gioco.</p></li>
 <li><strong>Tieni l’indirizzo</strong><p>Il tema è scritto nell’indirizzo della pagina. Salvala nei preferiti per ritrovarlo, o premi <button class="lk" data-copy>Copia il link</button> e mandalo a un amico. Se apri il gioco senza quell’indirizzo rivedi il tema di sempre, ma le tue partite ci sono tutte.</p></li>
 <li><strong>Scegli cosa mandi agli amici</strong><p>In <button class="lk" data-tab="condivisione">Condivisione</button> cambi le emoji del risultato e decidi se metterci il link.</p></li></ol>`,
@@ -148,8 +154,9 @@ const PANEL = {
     return `<p class="soft">Il messaggio che parte quando premi “Condividi” a fine partita.</p><p id="msg"></p>
 <h2>Emoji</h2>${opts(all, S.look.emoji, "data-emoji", x => x, "emoji")}<h2>Le tue emoji</h2><div class="own">${PLACES.map((l, i) => `<label for="em-${i}"><input id="em-${i}" data-em="${i}" value="${mine[i]}" autocomplete="off" spellcheck="false">${l}</label>`).join("")}</div><p id="emwarn" role="status" hidden></p><p class="soft">Tocca una casella e scegli un’emoji dalla tastiera: prende il posto di quella che c’era.</p>
 <h2>Link al gioco</h2><div class="seg">${Object.entries(Stili.LINK).map(([k, l]) => `<button data-link="${k}" aria-pressed="${S.look.link === k}">${l}</button>`).join("")}</div><p class="soft">“Con questo stile” fa aprire il gioco vestito come il tuo. Se sfidi un amico con una parola scelta da te il link c’è sempre, perché serve per giocare.</p>`; },
-  versioni: () => `<p class="soft">Tocca una versione per vederla nel gioco, poi cambiala come vuoi. Ognuna ha il tema chiaro e quello scuro. <a href="#guida">Come si sceglie?</a></p>${[["Per le feste", FESTE], ["Ispirate ad artisti e disegnatori", [...ARTISTI, byId("oggi")]]].map(([l, list]) => `<h2>${l}</h2><div class="cards">${list.map(s => { const t = s[dark ? "dark" : "light"]; return `<button class="card" data-style="${s.id}" aria-pressed="${Object.keys(PARTS).every(p => src[p] === s.id)}" style="background-color:${t.background};color:${t.ink};${tex(s.look.bgTex, t.texture, s.look.bgAlpha * .6, s.look.bgSize * .8)}">${mini(s, t, 27)}<strong style="${type(s)}">${s.name}</strong><span class="w">${s.who}</span><span class="s">${s.story}</span></button>`; }).join("")}</div>`).join("")}`,
-  mix: () => `<p class="soft">Una scelta per colonna: per esempio i colori di Hokusai, le forme di Munari e il carattere di Bruna.</p><div class="act"><button class="b" data-random>Mescola a caso</button></div><table><thead><tr><th><span hidden>Stile</span></th>${Object.values(PARTS).map(p => `<th>${p}</th>`).join("")}</tr></thead><tbody>${ORDER.map(s => { const t = s[dark ? "dark" : "light"], cell = { colori: `<span class="dots" style="display:flex">${["background","exact","present","missing"].map(k => `<i style="background:${t[k]};box-shadow:inset 0 0 0 1px #8885"></i>`).join("")}</span>`, forme: ["exact","present"].map(k => `<i style="width:23px;height:23px;background:currentColor;${clip(SHAPES[s.look.shapes[k]], 23, 23)}"></i>`).join(""), carattere: `<span style="${type(s)}font-size:21px;line-height:1">Ag</span>`, trame: `<span style="width:44px;height:28px;background-color:${t.background};${tex(s.look.bgTex !== "nessuna" ? s.look.bgTex : s.look.tileTex, s.look.bgTex !== "nessuna" ? t.texture : t.exact, 85, 20)}box-shadow:0 0 0 1px #8885"></span>`, animazioni: REVEAL[s.look.reveal].split(" ")[0], emoji: `<span class="col3">${Stili.emojiOf(s.look.emoji).map(x => `<span>${x}</span>`).join("")}</span>` }; const who = s.id === "oggi" || FESTE.includes(s) ? s.id[0].toUpperCase() + s.id.slice(1) : s.who.split(",")[0].split(" ").pop(); return `<tr><th scope="row">${who}</th>${Object.keys(PARTS).map(p => `<td><button data-mix="${p}" data-from="${s.id}" aria-pressed="${src[p] === s.id}" aria-label="${PARTS[p]}: ${who}">${cell[p]}</button></td>`).join("")}</tr>`; }).join("")}</tbody></table>`,
+  messaggi: () => `<p class="soft">Cosa dice il gioco alla fine della partita. Tocca un messaggio per vederlo nell’anteprima e scrivi il tuo.</p>
+<h2>Se vinci</h2>${[1, 2, 3, 4, 5, 6].map(endField).join("")}<h2>Se perdi</h2>${endField("persa")}<p class="soft">Dove scrivi PAROLA, in maiuscolo, il gioco mette la parola da indovinare. Se non la scrivi la aggiunge in fondo.</p><div class="act"><button class="b alt" data-ends-reset ${Object.keys(S.look.ends).length ? "" : "disabled"}>Rimetti i messaggi di sempre</button></div>`,
+  versioni: () => `<p class="soft">Tocca una versione per vederla nel gioco, poi cambiala come vuoi. Ognuna ha il tema chiaro e quello scuro. <a href="#guida">Come si sceglie?</a></p>${[["Per le feste", FESTE], ["Ispirate ad artisti e disegnatori", [...ARTISTI, byId("oggi")]]].map(([l, list]) => `<h2>${l}</h2><div class="cards">${list.map(s => { const t = s[dark ? "dark" : "light"]; return `<button class="card" data-style="${s.id}" aria-pressed="${Object.keys(Stili.PARTS).every(p => src[p] === s.id)}" style="background-color:${t.background};color:${t.ink};${tex(s.look.bgTex, t.texture, s.look.bgAlpha * .6, s.look.bgSize * .8)}">${mini(s, t, 27)}<strong style="${type(s)}">${s.name}</strong><span class="w">${s.who}</span><span class="s">${s.story}</span></button>`; }).join("")}</div>`).join("")}`,
   colori: () => { const t = T(); return `<div class="seg"><button data-mode="0" aria-pressed="${!dark}">Tema chiaro</button><button data-mode="1" aria-pressed="${dark}">Tema scuro</button></div>${Object.entries(NAMES).map(([g, ks]) => `<h2>${g}</h2><div class="cols">${Object.entries(ks).map(([k, l]) => `<div class="col ${focusKey === k ? "on" : ""}" data-row="${k}"><input type="color" id="c-${k}" data-col="${k}" value="${t[k]}" aria-label="${g}, ${l}"><label for="h-${k}">${l}</label><input type="text" id="h-${k}" data-hex="${k}" value="${t[k]}" maxlength="7" spellcheck="false" autocomplete="off">${PAIRS[k] ? `<div class="warn" data-warn="${k}" hidden><span> </span><button data-fix="${k}">Sistema</button></div>` : ""}</div>`).join("")}</div>`).join("")}<h2>Tutta la tavolozza</h2><label class="sl" for="hue"><span>Gira le tinte</span><input id="hue" type="range" min="-180" max="180" value="0" data-shift="h"><output>0°</output></label><label class="sl" for="sat"><span>Intensità</span><input id="sat" type="range" min="-100" max="100" value="0" data-shift="s"><output>0</output></label><p class="soft">Nell’anteprima puoi toccare una casella per arrivare al suo colore.</p>`; },
   forme: () => { const t = T(); return `<h2>Forma delle caselle</h2><div class="seg">${Object.entries(STATES).map(([k, l]) => `<button data-slot="${k}" aria-pressed="${slot === k}">${l}</button>`).join("")}</div>${opts(Object.keys(SHAPES), S.look.shapes[slot], "data-shape", k => tile(slot, "A", 50, 50, { look: { ...S.look, shapes: { ...S.look.shapes, [slot]: k } } }, t, { style: type(S) }) + SHAPES[k].l)}<h2>Misure</h2>${slider("gap", "Spazio tra le caselle", 0, 12)}${slider("border", "Bordo delle vuote", 0, 6)}${slider("outline", "Contorno delle piene", 0, 6)}${slider("round", "Angoli dei pulsanti", 0, 24)}`; },
   carattere: () => `${opts(Object.keys(FONTS), S.look.font, "data-font", k => `<b style="font-family:'${k}',${FONTS[k]};font-weight:${S.look.weight}">Fiore</b>${k}`, "fonts")}<h2>Misure</h2>${slider("weight", "Peso", 400, 900)}${slider("letter", "Grandezza delle lettere", 36, 76)}<h2>Lettere</h2><div class="seg"><button data-lower="0" aria-pressed="${!S.look.lower}">MAIUSCOLE</button><button data-lower="1" aria-pressed="${S.look.lower}">minuscole</button></div>`,
@@ -160,7 +167,10 @@ const body = () => {
   $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join("");
   $("#body").innerHTML = PANEL[tab](); if (tab === "colori") warnings(); if (tab === "condivisione") $("#msg").textContent = message();
 };
-const go = k => { tab = k; body(); $("#body").scrollTop = 0; const p = $("#panel"); if (innerWidth <= 860) { const y = p.offsetTop - $("#stage").offsetHeight; if (scrollY > y) scrollTo(0, y); } $(`[data-tab="${k}"]`).scrollIntoView({ block: "nearest", inline: "nearest" }); persist(); };
+const go = k => {
+  const wasEnd = tab === "messaggi" && screen === "vinta"; tab = k; body();
+  if (k === "messaggi") { screen = "vinta"; draw(); } else if (wasEnd) { screen = "gioco"; draw(); }
+  $("#body").scrollTop = 0; const p = $("#panel"); if (innerWidth <= 860) { const y = p.offsetTop - $("#stage").offsetHeight; if (scrollY > y) scrollTo(0, y); } $(`[data-tab="${k}"]`).scrollIntoView({ block: "nearest", inline: "nearest" }); persist(); };
 let sayT; const say = s => { const e = $("#say"); e.textContent = s; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => e.hidden = true, 2600); };
 const refocus = (sel) => $(sel)?.focus({ preventScroll: true });
 
@@ -181,7 +191,7 @@ const press = k => {
   if (cur.length < 5) { cur += k; show("last"); }
 };
 const demo = kind => { // fa vedere un’animazione nell’anteprima
-  screen = kind === "win" ? "vinta" : "gioco";
+  screen = kind === "win" ? "vinta" : "gioco"; if (kind === "win" && endShown === "persa") endShown = "3";
   if (kind === "win") return show("win");
   if (isOver() || !guesses.length) guesses = ["CARTE", "SOGNI"];
   if (kind === "reveal") return reveal();
@@ -198,15 +208,12 @@ const save = () => {
   catch (e) { say("Questo browser non salva: copia il link"); }
 };
 const copyLink = async () => { try { await navigator.clipboard.writeText(link()); say("Link copiato"); } catch (e) { tab = "salva"; body(); getSelection().selectAllChildren($("#link")); say("Copia il link selezionato"); } };
-const part = (s, p, st) => { if (p === "colori") { s.light = clone(st.light); s.dark = clone(st.dark); } else for (const k of Stili.PARTS[p]) s.look[k] = clone(st.look[k]); };
 
 // ---- eventi
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.tab) { focusKey = ""; go(d.tab); refocus(`[data-tab="${d.tab}"]`); }
-  else if (d.style) { change(s => { const { link } = s.look; Object.assign(s, from(byId(d.style))); s.look.link = link; }); body(); refocus(`[data-style="${d.style}"]`); }
-  else if (d.mix) { change(s => part(s, d.mix, byId(d.from))); body(); refocus(`[data-mix="${d.mix}"][data-from="${d.from}"]`); }
-  else if ("random" in d) { change(s => { for (const p in PARTS) part(s, p, STYLES[Math.floor(Math.random() * STYLES.length)]); }); body(); refocus("[data-random]"); }
+  else if (d.style) { change(s => { const { link, ends } = s.look; Object.assign(s, from(byId(d.style))); s.look.link = link; s.look.ends = ends; }); body(); refocus(`[data-style="${d.style}"]`); }
   else if (d.mode || b.id === "mode") { dark = d.mode ? d.mode === "1" : !dark; draw(); body(); persist(); if (d.mode) refocus(`[data-mode="${d.mode}"]`); }
   else if (d.slot) { slot = d.slot; body(); refocus(`[data-slot="${slot}"]`); }
   else if (d.shape) { change(s => { s.look.shapes[slot] = d.shape; }); body(); refocus(`[data-shape="${d.shape}"]`); }
@@ -217,6 +224,7 @@ document.addEventListener("click", e => {
   else if (d.fix) { change(() => { T()[d.fix] = fix(T(), d.fix); }); body(); }
   else if (d.anim) { change(s => { s.look[d.anim] = d.name; }); demo(d.anim); body(); refocus(`[data-anim="${d.anim}"][data-name="${d.name}"]`); }
   else if (d.emoji) { change(s => { s.look.emoji = d.emoji; }); body(); refocus(`[data-emoji="${d.emoji}"]`); }
+  else if ("endsReset" in d) { change(s => { s.look.ends = {}; }); body(); refocus("#end-1"); }
   else if (d.link) { change(s => { s.look.link = d.link; }); body(); refocus(`[data-link="${d.link}"]`); }
   else if ("save" in d) save();
   else if (d.del) { store(stored().filter(v => v.id !== d.del)); say("Versione eliminata"); body(); }
@@ -243,12 +251,14 @@ document.addEventListener("input", e => {
   const el = e.target, d = el.dataset;
   if (d.col) { change(() => { T()[d.col] = el.value; }, d.col + dark); $("#h-" + d.col).value = el.value; warnings(); }
   else if (d.hex) { let v = el.value.trim(); if (v[0] !== "#") v = "#" + v; if (/^#[0-9a-f]{3}$/i.test(v) && e.inputType === "insertFromPaste") v = "#" + [...v.slice(1)].map(c => c + c).join(""); if (/^#[0-9a-f]{6}$/i.test(v)) { v = v.toLowerCase(); change(() => { T()[d.hex] = v; }, d.hex + dark); $("#c-" + d.hex).value = v; warnings(); } }
+  else if (d.end) { const v = el.value.replace(/\s+/g, " ").trim(); endShown = d.end; screen = "vinta"; change(s => { if (v && v !== Stili.ENDS[d.end]) s.look.ends[d.end] = v; else delete s.look.ends[d.end]; }, "end" + d.end); $("[data-ends-reset]").disabled = !Object.keys(S.look.ends).length; }
   else if (d.em) { if (!e.isComposing) ownEmoji(el); }
   else if (d.num) { const n = +el.value; if (d.num === "speed") { clearTimeout(timer); flipping = false; } change(s => { s.look[d.num] = n; }, d.num); el.nextElementSibling.textContent = n; }
   else if (d.shift) { base = base || clone(T()); const h = +$("#hue").value, sat = +$("#sat").value; change(() => { const t = T(); for (const k of KEYS) { const [a, b, c] = hsl(base[k]); t[k] = hex((a + h + 360) % 360, Math.min(1, b * (1 + sat / 100)), c); } }, "shift"); el.nextElementSibling.textContent = el.value + (d.shift === "h" ? "°" : ""); warnings(); }
   else if (el.id === "vname") draftName = el.value;
 });
-document.addEventListener("change", e => { const d = e.target.dataset; if (d.num === "speed") demo("reveal"); else if (d.shift) { base = null; lastKey = ""; body(); refocus("#" + e.target.id); } else if (d.hex) e.target.value = T()[d.hex]; else if (d.em) e.target.value = Stili.emojiOf(S.look.emoji)[d.em]; else if (e.target.id === "screen") { screen = e.target.value; draw(); } });
+document.addEventListener("change", e => { const d = e.target.dataset; if (d.num === "speed") demo("reveal"); else if (d.shift) { base = null; lastKey = ""; body(); refocus("#" + e.target.id); } else if (d.hex) e.target.value = T()[d.hex]; else if (d.end) e.target.value = Stili.endOf(S.look, d.end); else if (d.em) e.target.value = Stili.emojiOf(S.look.emoji)[d.em]; else if (e.target.id === "screen") { screen = e.target.value; draw(); } });
+document.addEventListener("focusin", e => { const k = e.target.dataset.end; if (k) { endShown = k; screen = "vinta"; draw(); } });
 document.addEventListener("keydown", e => {
   const typing = e.target.closest("input,textarea,select");
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(typing && typing.type !== "range")) { e.preventDefault(); e.shiftKey ? step(next, past) : step(past, next); return; }
