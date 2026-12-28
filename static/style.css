@@ -56,6 +56,13 @@ body {
   background-color: var(--typed) !important;
 }
 
+/* The day chosen on the calendar */
+.chosen {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+
 .rise {
   animation: rise 220ms ease-out;
 }

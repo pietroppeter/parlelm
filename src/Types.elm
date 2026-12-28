@@ -44,8 +44,10 @@ type alias Toast =
 
 type Dialog
     = Help
-    | Archive Calendar.Month
+      -- The month on the calendar, and the day chosen among the ones that are over
+    | Archive Calendar.Month (Maybe Int)
     | Statistics
+    | ImportStatistics String
     | NewChallenge String
     | Appearance
 
@@ -61,11 +63,14 @@ type Msg
     | HashChanged String
     | HistoryChanged Json.Decode.Value
     | Play Mode
+    | Replay Int
     | Open Dialog
     | CloseDialog
     | SetTheme { isDark : Bool }
     | ChallengeTyped String
     | ShareChallenge String
+    | StatisticsPasted String
+    | Import History.Imported
     | ShareResult
     | Shared String
     | ToastExpired Int

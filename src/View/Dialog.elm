@@ -1,4 +1,4 @@
-module View.Dialog exposing (challengeInputId, closeButtonId, view)
+module View.Dialog exposing (challengeInputId, closeButtonId, importLinkId, openGameId, view)
 
 import Calendar
 import Element exposing (..)
@@ -32,17 +32,30 @@ challengeInputId =
     "challenge-word"
 
 
+importLinkId : String
+importLinkId =
+    "parle-statistics"
+
+
+openGameId : String
+openGameId =
+    "open-game"
+
+
 view : Theme -> Model -> Dialog -> Element Msg
 view theme model dialog =
     case dialog of
         Help ->
             viewWindow theme "Come si gioca" (viewHelp theme)
 
-        Archive month ->
-            viewWindow theme "Partite passate" (viewArchive theme model month)
+        Archive month chosen ->
+            viewWindow theme "Partite passate" (viewArchive theme model month chosen)
 
         Statistics ->
             viewWindow theme "Statistiche" (viewStatistics theme model)
+
+        ImportStatistics pasted ->
+            viewWindow theme "Statistiche di Parle" (viewImport theme model pasted)
 
         NewChallenge word ->
             viewWindow theme "Sfida un amico" (viewChallenge theme word)
@@ -235,15 +248,15 @@ viewHelp theme =
 -- ARCHIVE
 
 
-viewArchive : Theme -> Model -> Calendar.Month -> Element Msg
-viewArchive theme model month =
+viewArchive : Theme -> Model -> Calendar.Month -> Maybe Int -> Element Msg
+viewArchive theme model month chosen =
     let
         today =
             Calendar.today model.now
 
         arrow isEnabled name target icon =
             if isEnabled then
-                Ui.iconButton theme name (Open (Archive target)) icon
+                Ui.iconButton theme name (Open (Archive target Nothing)) icon
 
             else
                 el [ width (px 40), height (px 40) ] none
@@ -260,13 +273,60 @@ viewArchive theme model month =
         , row [ width fill ] (List.map weekday [ "L", "M", "M", "G", "V", "S", "D" ])
         , column [ width fill, spacing 6 ]
             (List.map
-                (\week -> row [ width fill ] (List.map (viewDay theme model today) week))
+                (\week -> row [ width fill ] (List.map (viewDay theme model today month chosen) week))
                 (Calendar.monthWeeks month)
             )
         , wrappedRow [ centerX, spacing 16, Font.size 15, Font.color theme.muted ]
             [ legend theme (Exact ' ') "vinta"
             , legend theme (Missing ' ') "persa"
             , legend theme (Present ' ') "in corso"
+            ]
+        , case chosen of
+            Just day ->
+                viewChosen theme model day
+
+            Nothing ->
+                none
+        ]
+
+
+{-| The game of a day that is over: to look at it, or to play it again.
+-}
+viewChosen : Theme -> Model -> Int -> Element Msg
+viewChosen theme model day =
+    case History.outcomeOfDay day model.history of
+        Just (Won n) ->
+            viewOver theme model day ("vinta\u{00A0}in\u{00A0}" ++ String.fromInt n)
+
+        Just Lost ->
+            viewOver theme model day "persa"
+
+        _ ->
+            none
+
+
+viewOver : Theme -> Model -> Int -> String -> Element Msg
+viewOver theme model day result =
+    column
+        [ width fill
+        , spacing 12
+        , paddingEach { top = 16, right = 0, bottom = 0, left = 0 }
+        , Border.widthEach { top = 2, right = 0, bottom = 0, left = 0 }
+        , Border.color theme.line
+        ]
+        [ prose [ Font.center, Font.semiBold, Region.announce ] (Calendar.dayLabel day ++ ", " ++ result)
+        , prose [ Font.center, Font.size 15, Font.color theme.muted ]
+            (if History.isCounted day model.history then
+                "Se ricominci, i tentativi si cancellano, ma nelle statistiche resta la prima partita."
+
+             else
+                "Se ricominci, i tentativi si cancellano. Non conta per le statistiche."
+            )
+        , row [ centerX, spacing 10 ]
+            [ Ui.primaryButtonWith [ htmlAttribute (Html.Attributes.id openGameId) ]
+                theme
+                { onPress = Just (Play (Daily day)), label = "Guarda" }
+            , Ui.secondaryButton theme { onPress = Just (Replay day), label = "Rigioca" }
             ]
         ]
 
@@ -279,8 +339,8 @@ legend theme matched name =
         ]
 
 
-viewDay : Theme -> Model -> Int -> Maybe Int -> Element Msg
-viewDay theme model today cell =
+viewDay : Theme -> Model -> Int -> Calendar.Month -> Maybe Int -> Maybe Int -> Element Msg
+viewDay theme model today month chosen cell =
     let
         side =
             40
@@ -321,7 +381,7 @@ viewDay theme model today cell =
                          , height (px side)
                          , Font.size 16
                          , htmlAttribute
-                            (Html.Attributes.classList [ ( "to-play", kind == Ui.Empty ) ])
+                            (Html.Attributes.classList [ ( "to-play", kind == Ui.Empty ), ( "chosen", chosen == Just day ) ])
                          , if Daily day == model.mode then
                             Font.extraBold
 
@@ -331,7 +391,16 @@ viewDay theme model today cell =
                          ]
                             ++ Ui.block { theme | background = theme.surface } (square side) kind
                         )
-                        { onPress = Just (Play (Daily day)), label = Ui.glyph theme (square side) kind (number day) }
+                        { onPress =
+                            Just
+                                (if History.canReplay day model.history then
+                                    Open (Archive month (Just day))
+
+                                 else
+                                    Play (Daily day)
+                                )
+                        , label = Ui.glyph theme (square side) kind (number day)
+                        }
 
 
 
@@ -375,7 +444,103 @@ viewStatistics theme model =
             , column [ spacing 4, width fill ] (List.map (viewBar theme longest) stats.distribution)
             ]
         , prose [ Font.size 15, Font.color theme.muted ]
-            "Contano le parole giocate nel loro giorno, non quelle recuperate dopo."
+            ("Contano le parole giocate nel loro giorno, non quelle recuperate dopo."
+                ++ (if model.history.imported == Nothing then
+                        ""
+
+                    else
+                        " Ci sono anche le partite portate da Parle."
+                   )
+            )
+        , el [ centerX ] <|
+            Ui.secondaryButton theme
+                { onPress = Just (Open (ImportStatistics ""))
+                , label =
+                    if model.history.imported == Nothing then
+                        "Porta le statistiche da Parle"
+
+                    else
+                        "Porta di nuovo da Parle"
+                }
+        ]
+
+
+{-| Parle is on another site, whose storage cannot be read from here: the statistics
+have to be copied from there and pasted here.
+-}
+viewImport : Theme -> Model -> String -> Element Msg
+viewImport theme model pasted =
+    let
+        found =
+            History.importedFrom { today = Calendar.today model.now } pasted
+
+        isAgain =
+            model.history.imported /= Nothing
+    in
+    column [ spacing 18, width fill ]
+        [ prose [] "Giocavi a Parle, la versione precedente? Puoi portare qui le partite, la serie e il record."
+        , column [ spacing 10, width fill ]
+            [ paragraph [ spacing 6 ]
+                [ text "1. Apri le "
+                , newTabLink
+                    [ Font.semiBold
+                    , Font.underline
+                    , htmlAttribute (Html.Attributes.id importLinkId)
+                    ]
+                    { url = "https://pietroppeter.github.io/wordle-it/stats/"
+                    , label = text "statistiche di Parle"
+                    }
+                , text " nel browser in cui giocavi."
+                ]
+            , prose [] "2. Premi “Copy stats”."
+            , prose [] "3. Torna qui e incolla."
+            ]
+        , Input.text
+            [ attribute "autocomplete" "off"
+            , attribute "autocapitalize" "none"
+            , attribute "spellcheck" "false"
+            , Background.color theme.background
+            , Border.color theme.typedLine
+            , Border.width 2
+            , Border.rounded (theme.look.round * 7 // 12)
+            , Font.size 16
+            ]
+            { onChange = StatisticsPasted
+            , text = pasted
+            , placeholder = Nothing
+            , label = Input.labelAbove [ Font.size 16, Font.semiBold ] (text "Incolla qui")
+            }
+        , prose [ Font.size 16, Font.color theme.muted, Region.announce ]
+            (case found of
+                Just imported ->
+                    let
+                        won =
+                            List.sum imported.distribution
+                    in
+                    String.join ", "
+                        [ "Partite giocate: " ++ String.fromInt (won + imported.lost)
+                        , "vinte: " ++ String.fromInt won
+                        , "di fila: " ++ String.fromInt imported.streak
+                        , "record: " ++ String.fromInt imported.bestStreak
+                        ]
+                        ++ "."
+
+                Nothing ->
+                    if String.trim pasted == "" then
+                        if isAgain then
+                            "Prenderanno il posto di quelle che avevi già portato."
+
+                        else
+                            "Si sommano alle partite che hai giocato qui."
+
+                    else
+                        "Non riconosco queste statistiche: copiale di nuovo dalla pagina di Parle."
+            )
+        , el [ centerX ] <|
+            Ui.primaryButton theme
+                { onPress = Maybe.map Import found
+                , label = "Porta qui"
+                }
         ]
 
 

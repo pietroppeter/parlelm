@@ -10,8 +10,8 @@ goal is to have in production version that can replace this (with changes in the
 What it does:
 - one word a day, the same for everybody: it changes at midnight UTC+1 (Italian standard time) all year round
 - every match has its own shape as well as its own color, so telling the colors apart is not needed
-- games are saved on the device, with statistics
-- calendar with your past games, where you can also play the days you missed
+- games are saved on the device, with statistics, also the ones brought from the old Parle
+- calendar with your past games, where you can also play the days you missed, or play again a game that is over (the first one counts for the statistics)
 - custom games: choose a word and send the link to a friend
 - share the result of a game
 - styles to choose, mix and change at [parle.it/stile](https://parle.it/stile/)

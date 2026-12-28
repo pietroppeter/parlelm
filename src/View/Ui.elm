@@ -10,6 +10,7 @@ module View.Ui exposing
     , letterWeight
     , pageTexture
     , primaryButton
+    , primaryButtonWith
     , secondaryButton
     , status
     , texture
@@ -361,22 +362,29 @@ iconButton theme name msg icon =
 
 
 primaryButton : Theme -> { onPress : Maybe Msg, label : String } -> Element Msg
-primaryButton theme config =
+primaryButton =
+    primaryButtonWith []
+
+
+primaryButtonWith : List (Attribute Msg) -> Theme -> { onPress : Maybe Msg, label : String } -> Element Msg
+primaryButtonWith attrs theme config =
     button
-        [ height (px 48)
-        , paddingXY 24 0
-        , Border.rounded theme.look.round
-        , Background.color theme.accent
-        , Font.color theme.accentInk
-        , Font.semiBold
-        , alpha
+        ([ height (px 48)
+         , paddingXY 24 0
+         , Border.rounded theme.look.round
+         , Background.color theme.accent
+         , Font.color theme.accentInk
+         , Font.semiBold
+         , alpha
             (if config.onPress == Nothing then
                 0.45
 
              else
                 1
             )
-        ]
+         ]
+            ++ attrs
+        )
         { onPress = config.onPress, label = el [ centerX, centerY ] (text config.label) }
 
 

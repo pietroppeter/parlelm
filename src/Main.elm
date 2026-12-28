@@ -142,6 +142,21 @@ update msg model =
         Play mode ->
             ( play mode model, Ports.setHash (hashOf model mode) )
 
+        Replay day ->
+            let
+                history =
+                    History.reset day model.history
+
+                mode =
+                    Daily day
+            in
+            ( play mode { model | history = history }
+            , Cmd.batch
+                [ Ports.saveHistory (History.encode history)
+                , Ports.setHash (hashOf model mode)
+                ]
+            )
+
         Open dialog ->
             openDialog dialog model
 
@@ -181,6 +196,21 @@ update msg model =
 
               else
                 Cmd.none
+            )
+
+        StatisticsPasted text ->
+            ( { model | dialog = Just (ImportStatistics text) }, Cmd.none )
+
+        Import imported ->
+            let
+                history =
+                    History.import_ imported model.history
+
+                ( withStatistics, focusCmd ) =
+                    openDialog Statistics { model | history = history }
+            in
+            ( withStatistics
+            , Cmd.batch [ Ports.saveHistory (History.encode history), focusCmd ]
             )
 
         ShareResult ->
@@ -294,6 +324,12 @@ openDialog dialog model =
         (case dialog of
             NewChallenge _ ->
                 View.challengeInputId
+
+            ImportStatistics _ ->
+                View.importLinkId
+
+            Archive _ (Just _) ->
+                View.openGameId
 
             _ ->
                 View.closeButtonId
